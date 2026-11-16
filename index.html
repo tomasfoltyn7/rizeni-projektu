@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ollies: řízení projektů</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3ede3;--card:#fbf8f2;--line:#e3d9c8;--ink:#35291f;--mute:#8a7a69;--accent:#8a5a34;--accent-soft:#eadbc8;--ok:#5f7a4a;--warn:#b0782a;--bad:#a2483a;--r:14px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 24px 80px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+h1{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:0}
+h2{font-size:17px;font-weight:600;margin:0 0 12px;letter-spacing:-.01em}
+h3{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:0 0 8px}
+.sub{color:var(--mute);font-size:13px}
+nav{display:flex;gap:4px;background:var(--accent-soft);padding:4px;border-radius:999px}
+nav button{border:0;background:none;padding:7px 16px;border-radius:999px;cursor:pointer;font-weight:500;color:var(--accent)}
+nav button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(53,41,31,.12)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px}
+.grid{display:grid;gap:14px}
+.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:1fr 1fr}.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:900px){.g3,.g2,.g4{grid-template-columns:1fr}}
+.big{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.big small{font-size:14px;font-weight:500;color:var(--mute);letter-spacing:0}
+.bar{height:8px;background:var(--accent-soft);border-radius:99px;overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.bar i.over{background:var(--bad)}.bar i.near{background:var(--warn)}
+.pill{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.pill.ok{background:#e3ead9;color:var(--ok)}.pill.warn{background:#f3e3c6;color:var(--warn)}.pill.bad{background:#f1d9d3;color:var(--bad)}.pill.mute{background:#ece5d9;color:var(--mute)}
+.proj{cursor:pointer;transition:border-color .15s,transform .15s;display:flex;flex-direction:column;gap:8px}
+.proj:hover{border-color:var(--accent);transform:translateY(-1px)}
+.proj .num{font-size:12px;font-weight:600;color:var(--mute);letter-spacing:.06em}
+.proj .name{font-size:18px;font-weight:600;letter-spacing:-.01em}
+.counts{display:flex;gap:14px;font-size:13px;color:var(--mute);margin-top:auto;padding-top:6px}
+.counts b{color:var(--ink);font-weight:600}
+.section{margin-top:26px}
+.row{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .txt{flex:1;min-width:0}
+.row .meta{font-size:12px;color:var(--mute);margin-top:2px}
+.row .acts{display:flex;gap:4px;flex-shrink:0;opacity:.35;transition:opacity .15s}
+.row:hover .acts,.row:focus-within .acts{opacity:1}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:6px 12px;cursor:pointer;font-weight:500;font-size:13px}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.sm{padding:3px 8px;font-size:12px;border-radius:7px}
+.btn.ghost{border-color:transparent;background:none;color:var(--accent)}
+.closed{color:var(--mute)}.closed .t{text-decoration:line-through}
+details summary{cursor:pointer;color:var(--mute);font-size:13px;padding:8px 0}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.weeks{display:flex;align-items:flex-end;gap:10px;height:150px;padding-top:10px;position:relative}
+.weeks .w{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11.5px;color:var(--mute);gap:4px}
+.weeks .w i{display:block;width:100%;max-width:46px;background:var(--accent);border-radius:6px 6px 0 0;min-height:2px}
+.weeks .w i.over{background:var(--bad)}.weeks .w.now{color:var(--ink);font-weight:600}
+.weeks .w b{color:var(--ink);font-weight:600}
+.limit{position:absolute;left:0;right:0;border-top:1.5px dashed var(--mute);font-size:11px;color:var(--mute)}
+.limit span{position:absolute;right:0;top:-17px;background:var(--card);padding-left:6px}
+dialog{border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--ink);padding:22px;width:min(620px,92vw);box-shadow:0 20px 60px rgba(53,41,31,.25)}
+dialog::backdrop{background:rgba(53,41,31,.35)}
+label{display:block;font-size:12px;font-weight:600;color:var(--mute);margin:12px 0 4px;text-transform:uppercase;letter-spacing:.06em}
+input[type=text],input[type=date],select,textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 10px}
+textarea{min-height:120px;resize:vertical}
+.chk{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13.5px}
+.dlgacts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:99px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+#toast.on{opacity:1}
+.back{margin-bottom:14px}
+.kbd{font-family:ui-monospace,Menlo,monospace;background:var(--accent-soft);padding:1px 7px;border-radius:6px;font-size:13px}
+pre{white-space:pre-wrap;font:13px/1.5 Inter,system-ui,sans-serif;margin:6px 0 0;color:var(--ink)}
+a{color:var(--accent)}
+/* Úzké displeje (mobil): nabídka se posouvá, tlačítka položek jdou pod text. */
+@media(max-width:600px){.wrap{padding:16px 12px 60px}nav{max-width:100%;overflow-x:auto}nav button{white-space:nowrap;padding:7px 12px}.row{flex-wrap:wrap}.row .acts{flex-basis:100%;flex-wrap:wrap;opacity:1}.card{overflow-x:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>Ollies: řízení projektů</h1><div class="sub" id="stamp"></div></div>
+    <nav id="nav"></nav>
+  </header>
+  <main id="main"></main>
+</div>
+<dialog id="dlg"></dialog>
+<div id="toast"></div>
+<script>
+'use strict';
+const TYPY={rozhodnuti:{n:'Čeká na rozhodnutí',close:'Rozhodnuto',q:'Jak se rozhodlo?'},krok:{n:'Další kroky',close:'Hotovo',q:'Poznámka k dokončení (nepovinné)'},rozpracovano:{n:'Rozpracováno',close:'Hotovo',q:'Poznámka k dokončení (nepovinné)'},pokrok:{n:'Doložený pokrok'},overit:{n:'Hypotézy a neověřené',close:'Ověřeno',q:'Co se ověřilo a kde?'},uklid:{n:'Úklid',close:'Hotovo',q:'Poznámka (nepovinné)'}};
+const STAVY=['Probíhá','Čeká','Neotevřeno','Odloženo','Hotovo'];
+const STITKY=['','Potvrzeno','Návrh','Doporučení','K ověření','Nápad z hlasu'];
+const FRONTA='3_Projekty/00 Rizeni projektu/kod/data/ukoly.json';
+let D=null, view={tab:'prehled',proj:null};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=(x,d=2)=>Number(x).toLocaleString('cs-CZ',{maximumFractionDigits:d});
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>iso(new Date());
+const cz=s=>{if(!s)return'';const[y,m,d]=s.slice(0,10).split('-').map(Number);return d+'. '+m+'.'+(y!==new Date().getFullYear()?' '+y:'')};
+const monday=s=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return iso(d)};
+const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return iso(d)};
+const uid=p=>p+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),3200)}
+
+// ---------- data ----------
+// Dva způsoby ukládání: místní server na Macu (127.0.0.1), jinak soukromý repozitář na GitHubu.
+const GH=!['127.0.0.1','localhost'].includes(location.hostname);
+const GH_REPO='tomasfoltyn7/rizeni-projektu-data', GH_API='https://api.github.com/repos/'+GH_REPO, SOUBORY=['stav','hodiny','ukoly'];
+const ghToken=()=>localStorage.getItem('gh_token')||'';
+const b64enc=s=>{const b=new TextEncoder().encode(s);let o='';for(let i=0;i<b.length;i+=8192)o+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(o)};
+const b64dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+async function gh(method,cesta,body){
+  const r=await fetch(GH_API+cesta,{method,cache:'no-store',headers:{'Authorization':'Bearer '+ghToken(),'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401){localStorage.removeItem('gh_token');throw new Error('Token neplatí nebo vypršel.')}
+  return {ok:r.ok,status:r.status,j};
+}
+async function ghData(){
+  const o={verze:{}};
+  await Promise.all(SOUBORY.map(async k=>{const r=await gh('GET','/contents/'+k+'.json');
+    if(!r.ok)throw new Error(r.status===404?'Repozitář s daty není pro tento token dostupný.':'GitHub odpověděl '+r.status+'.');
+    o[k]=JSON.parse(b64dec(r.j.content));o.verze[k]=r.j.sha}));
+  return o;
+}
+async function ghApi(method,url,body){
+  if(url==='/api/data')return {ok:true,status:200,j:await ghData()};
+  if(url==='/api/verze'){const r=await gh('GET','/git/trees/main');if(!r.ok)return r;
+    const v={};for(const t of r.j.tree||[]){const k=t.path.replace(/\.json$/,'');if(SOUBORY.includes(k)&&t.path.endsWith('.json'))v[k]=t.sha}
+    return {ok:true,status:200,j:v}}
+  const jm=url.replace('/api/','');
+  if(method==='PUT'&&SOUBORY.includes(jm)){
+    const r=await gh('PUT','/contents/'+jm+'.json',{message:'Aplikace: '+jm,content:b64enc(JSON.stringify(body.data,null,2)+'\n'),sha:body.verze});
+    if(r.ok)return {ok:true,status:200,j:{verze:r.j.content.sha}};
+    if(r.status===409||r.status===422)return {ok:false,status:409,j:{data:await ghData()}};
+    return {ok:false,status:r.status,j:{chyba:r.j.message||'GitHub odpověděl '+r.status}};
+  }
+  return {ok:false,status:400,j:{chyba:'Tohle funguje jen v místní verzi na Macu.'}};
+}
+function prihlaseni(zprava){
+  form('Přihlášení zařízení',[{k:'token',label:(zprava?zprava+' ':'')+'Vlož přístupový token ke GitHub repozitáři s daty. Uloží se jen v tomto prohlížeči.',type:'password'}],o=>{
+    if(!o.token)return toast('Bez tokenu se data nenačtou.');
+    localStorage.setItem('gh_token',o.token);start()},'Přihlásit');
+}
+function odhlasit(){localStorage.removeItem('gh_token');D=null;$('#main').innerHTML='';$('#nav').innerHTML='';$('#stamp').innerHTML='';prihlaseni('Zařízení odhlášeno.')}
+function start(){
+  if(GH&&!ghToken())return prihlaseni();
+  load().catch(e=>{ if(GH){$('#main').innerHTML='';prihlaseni(e.message)} else $('#main').innerHTML='<div class="card">Data se nepodařilo načíst. Běží server? '+esc(e.message)+'</div>'});
+}
+async function api(method,url,body,raw){
+  if(GH)return ghApi(method,url,body);
+  const r=await fetch(url,{method,headers:{'X-Ollies':'1',...(raw?{}:{'Content-Type':'application/json'})},body:raw?body:(body?JSON.stringify(body):undefined)});
+  const j=await r.json().catch(()=>({chyba:'Server neodpověděl čitelně.'}));
+  return {ok:r.ok,status:r.status,j};
+}
+async function load(){const r=await api('GET','/api/data');D=r.j;render()}
+let uklada=0, rada=Promise.resolve();
+function save(jmeno){uklada++;rada=rada.then(()=>zapis(jmeno)).catch(e=>{toast('Uložení se nepovedlo: '+e.message);if(GH&&!ghToken())odhlasit();return false}).finally(()=>{uklada--});return rada}
+async function zapis(jmeno){
+  const r=await api('PUT','/api/'+jmeno,{verze:D.verze[jmeno],data:D[jmeno]});
+  if(r.ok){D.verze[jmeno]=r.j.verze;render();return true}
+  if(r.status===409){D=r.j.data;render();toast(GH?'Data se mezitím změnila na jiném zařízení. Načetl jsem novou verzi, úpravu zopakuj.':'Soubor se mezitím změnil na disku. Načetl jsem novou verzi, úpravu zopakuj.');return false}
+  toast('Uložení se nepovedlo: '+(r.j.chyba||r.status));return false;
+}
+setInterval(async()=>{ if(!D||uklada||$('#dlg').open)return;
+  try{const r=await api('GET','/api/verze'); if(r.ok&&!uklada&&!$('#dlg').open&&Object.keys(r.j).some(k=>r.j[k]!==D.verze[k])){await load();toast(GH?'Načtena změna z jiného zařízení.':'Načtena změna z disku.')}}catch(e){}
+},GH?20000:4000);
+
+// ---------- hodiny ----------
+function hod(){
+  const H=D.hodiny, t=today(), po=monday(t), ne=addDays(po,7), mes=t.slice(0,7);
+  const perUkol={}; let celkem=0,tyden=0,mesic=0; const perTyden={};
+  for(const v of H.vykaz){perUkol[v.ukol]=(perUkol[v.ukol]||0)+v.minuty;celkem+=v.minuty;
+    if(v.datum>=po&&v.datum<ne)tyden+=v.minuty; if(v.datum.slice(0,7)===mes)mesic+=v.minuty;
+    const m=monday(v.datum);perTyden[m]=(perTyden[m]||0)+v.minuty}
+  const lim=od=>{const w=(H.tydny||[]).find(x=>x.od===od);const z=(w&&w.limit!=null?w.limit:H.limity.tyden);const v=(D.stav.vyjimkyTydnu||[]).find(x=>x.od===od);return {zaklad:z,navyseni:v?v.navyseni:0,zdroj:v?v.zdroj:''}};
+  return {perUkol,celkem:celkem/60,tyden:tyden/60,mesic:mesic/60,perTyden,po,lim,posledni:H.vykaz.reduce((a,v)=>v.datum>a?v.datum:a,'')};
+}
+function projHod(p,h){
+  const rows=(p.hodinyUkoly||[]).map(n=>{const u=D.hodiny.ukoly.find(x=>x.ukol===n);return {ukol:n,nalezen:!!u,odhad:u?u.odhad:null,odpr:(h.perUkol[n]||0)/60,milnik:u?u.milnik:'',termin:u?u.termin:'',stav:u?u.stav:''}});
+  const odpr=rows.reduce((a,r)=>a+r.odpr,0), sOdh=rows.filter(r=>r.odhad!=null), odhad=sOdh.length?sOdh.reduce((a,r)=>a+r.odhad,0):null;
+  return {rows,odpr,odhad,uplny:sOdh.length===rows.length&&rows.length>0};
+}
+function bar(val,max){if(!max)return'';const p=Math.min(100,val/max*100);return `<div class="bar"><i class="${val>max?'over':val>=max*.85?'near':''}" style="width:${p}%"></i></div>`}
+
+// ---------- vykreslení ----------
+function render(){
+  if(!D)return;
+  const h=hod(), z=D.hodiny.zdroj;
+  $('#stamp').innerHTML=`Stav k ${cz(D.stav.aktualizovano)} · hodiny z přehledu práce načteny ${cz(z.nacteno)}, poslední záznam ${cz(h.posledni)}${GH?' · <a href="#" onclick="odhlasit();return false">Odhlásit zařízení</a>':''}`;
+  const ceka=D.ukoly.ukoly.filter(u=>u.stav==='ceka').length;
+  $('#nav').innerHTML=[['prehled','Přehled'],['rozhodnuti','Rozhodnutí'],['hodiny','Hodiny a rozsah'],['ukoly','Claude Code'+(ceka?' ('+ceka+')':'')]].map(([k,n])=>`<button class="${view.tab===k?'on':''}" data-tab="${k}">${n}</button>`).join('');
+  $('#main').innerHTML= view.tab==='prehled'?(view.proj?vProj(h):vPrehled(h)): view.tab==='rozhodnuti'?vRozh(): view.tab==='hodiny'?vHodiny(h):vUkoly();
+}
+const open_=p=>p.polozky.filter(i=>!i.uzavreno);
+const stavPill=s=>`<span class="pill ${s==='Hotovo'?'ok':s==='Čeká'?'warn':s==='Neotevřeno'||s==='Odloženo'?'mute':''}">${esc(s)}</span>`;
+const stPill=s=>s?`<span class="pill ${s==='Potvrzeno'?'ok':s==='K ověření'?'warn':'mute'}">${esc(s)}</span>`:'';
+
+function vHodBand(h){
+  const L=h.lim(h.po), limT=L.zaklad+L.navyseni, limM=D.hodiny.limity.mesic;
+  return `<div class="grid g3">
+   <div class="card"><h3>Tento týden</h3><div class="big">${num(h.tyden)} <small>z ${num(limT)} h</small></div>${bar(h.tyden,limT)}<div class="sub">${L.navyseni?`Limit ${num(L.zaklad)} h + ${num(L.navyseni)} h. ${esc(L.zdroj)}`:`Týden od ${cz(h.po)}, limit podle přehledu.`}</div></div>
+   <div class="card"><h3>Tento měsíc</h3><div class="big">${num(h.mesic)} <small>z ${num(limM)} h</small></div>${bar(h.mesic,limM)}<div class="sub">Zbývá ${num(limM-h.mesic)} h.</div></div>
+   <div class="card"><h3>Celkem od začátku</h3><div class="big">${num(h.celkem)} <small>h</small></div><div class="bar" style="visibility:hidden"></div><div class="sub">${D.hodiny.vykaz.length} záznamů ve výkazu.</div></div></div>`;
+}
+function vTerminy(){
+  const t=today();
+  const rows=D.stav.terminy.slice().sort((a,b)=>a.datum.localeCompare(b.datum)).map(x=>{
+    const dni=Math.round((new Date(x.datum+'T12:00')-new Date(t+'T12:00'))/864e5);
+    const kdy=x.hotovo?'proběhlo':dni<0?'po termínu':dni===0?'dnes':dni===1?'zítra':'za '+dni+(dni<5?' dny':' dní');
+    return `<div class="row ${x.hotovo?'closed':''}"><div style="width:74px;font-weight:600">${cz(x.datum)}</div><div class="txt"><span class="t">${esc(x.nazev)}</span>${x.cas?' · '+esc(x.cas):''} ${stPill(x.stitek)} <span class="pill ${!x.hotovo&&dni<0?'bad':dni<=1&&!x.hotovo?'warn':'mute'}">${kdy}</span><div class="meta">${esc(x.overeni||'')}</div></div>
+    <div class="acts">${x.cesta?`<button class="btn sm" data-open="${esc(x.cesta)}">Podklad</button>`:''}<button class="btn sm" data-term-done="${x.id}">${x.hotovo?'Vrátit':'Proběhlo'}</button><button class="btn sm" data-term-edit="${x.id}">Upravit</button></div></div>`}).join('');
+  return `<div class="card section"><div style="display:flex;justify-content:space-between"><h2>Termíny</h2><button class="btn sm ghost" data-term-edit="">+ přidat</button></div>${rows||'<div class="sub">Žádné termíny.</div>'}</div>`;
+}
+function vPrehled(h){
+  const cards=D.stav.projekty.slice().sort((a,b)=>a.priorita-b.priorita).map(p=>{
+    const o=open_(p), c=t=>o.filter(i=>i.typ===t).length, ph=projHod(p,h);
+    const hodiny=ph.rows.length?(ph.odhad!=null?`${bar(ph.odpr,ph.odhad)}<div class="sub">${num(ph.odpr)} z ${num(ph.odhad)} h${ph.uplny?'':' (část bez odhadu)'}${p.hodinySdilene?' · sdílený řádek':''}</div>`:`<div class="sub">${num(ph.odpr)} h, odhad v přehledu není</div>`):'<div class="sub">Bez řádku v přehledu práce.</div>';
+    return `<div class="card proj" data-proj="${p.id}" tabindex="0"><div style="display:flex;justify-content:space-between;align-items:center"><span class="num">${p.cislo?esc(p.cislo)+' · ':''}PRIORITA ${p.priorita}</span>${stavPill(p.stav)}</div>
+     <div class="name">${esc(p.nazev)}</div><div class="sub">${esc(p.souhrn)}</div><div>${hodiny}</div>
+     <div class="counts"><span>Rozhodnutí <b>${c('rozhodnuti')}</b></span><span>Kroky <b>${c('krok')}</b></span><span>Doloženo <b>${c('pokrok')}</b></span><span>K ověření <b>${c('overit')}</b></span></div></div>`}).join('');
+  return vHodBand(h)+vTerminy()+`<div class="section"><h2>Projekty</h2><div class="grid g3">${cards}</div></div>`;
+}
+function itemRow(p,i){
+  const T=TYPY[i.typ], meta=[i.kdo?'Rozhoduje: '+esc(i.kdo):'',i.zdroj?esc(i.zdroj):'',i.uzavreno?(T.close||'Uzavřeno')+' '+cz(i.uzavreno.datum)+(i.uzavreno.text?': '+esc(i.uzavreno.text):''):''].filter(Boolean).join(' · ');
+  return `<div class="row ${i.uzavreno?'closed':''}"><div class="txt"><span class="t">${esc(i.text)}</span> ${stPill(i.stitek)}${meta?`<div class="meta">${meta}</div>`:''}</div>
+   <div class="acts">${i.cesta?`<button class="btn sm" data-open="${esc(i.cesta)}">Otevřít</button>`:''}${i.uzavreno?`<button class="btn sm" data-reopen="${p.id}|${i.id}">Vrátit</button>`:`${T.close?`<button class="btn sm" data-close="${p.id}|${i.id}">${T.close}</button>`:''}<button class="btn sm" data-task="${p.id}|${i.id}" title="Předat Claude Code">Claude</button>`}<button class="btn sm" data-edit="${p.id}|${i.id}">Upravit</button></div></div>`;
+}
+function sekce(p,typ){
+  const it=p.polozky.filter(i=>i.typ===typ), o=it.filter(i=>!i.uzavreno), c=it.filter(i=>i.uzavreno);
+  return `<div class="card"><div style="display:flex;justify-content:space-between"><h3>${TYPY[typ].n} · ${o.length}</h3><button class="btn sm ghost" data-add="${p.id}|${typ}">+ přidat</button></div>
+   ${o.map(i=>itemRow(p,i)).join('')||'<div class="sub">Nic.</div>'}${c.length?`<details><summary>Vyřízené (${c.length})</summary>${c.map(i=>itemRow(p,i)).join('')}</details>`:''}</div>`;
+}
+function vProj(h){
+  const p=D.stav.projekty.find(x=>x.id===view.proj); if(!p){view.proj=null;return vPrehled(h)}
+  const ph=projHod(p,h);
+  const hrows=ph.rows.map(r=>`<tr><td>${esc(r.ukol)}${r.nalezen?'':' <span class="pill bad">v přehledu není</span>'}<div class="sub">${esc(r.milnik)}</div></td><td>${esc(r.stav)}</td><td>${esc(r.termin)}</td><td class="n">${num(r.odpr)}</td><td class="n">${r.odhad!=null?num(r.odhad):'neuvedeno'}</td><td class="n">${r.odhad!=null?num(r.odhad-r.odpr):''}</td></tr>`).join('');
+  return `<button class="btn back" data-back>← Přehled</button>
+  <div class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start"><div><div class="sub">${p.cislo?esc(p.cislo)+' · ':''}priorita ${p.priorita}</div><h1 style="font-size:24px">${esc(p.nazev)} ${stavPill(p.stav)}</h1><div style="margin-top:6px">${esc(p.souhrn)}</div>
+    <div class="sub" style="margin-top:8px">${(p.odkazy||[]).map(o=>`<a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.nazev)}</a>`).join(' · ')}</div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${p.slozka?`<button class="btn" data-open="${esc(p.slozka)}">Složka</button>`:''}<button class="btn" data-pedit="${p.id}">Upravit stav</button><button class="btn pri" data-task="${p.id}|">Zadat úkol Claude Code</button></div></div></div>
+  <div class="card section"><h3>Hodiny v kontextu rozsahu (přehled práce, SharePoint)</h3>${hrows?`<table><tr><th>Řádek přehledu a milník</th><th>Stav</th><th>Termín</th><th class="n">Odpracováno h</th><th class="n">Odhad h</th><th class="n">Zbývá h</th></tr>${hrows}</table>`:'<div class="sub">Projekt nemá v přehledu práce řádek.</div>'}${p.hodinyPoznamka?`<div class="sub" style="margin-top:8px">${esc(p.hodinyPoznamka)}</div>`:''}</div>
+  <div class="grid g2 section"><div class="grid" style="align-content:start">${sekce(p,'rozhodnuti')}${sekce(p,'krok')}${sekce(p,'rozpracovano')}${sekce(p,'uklid')}</div><div class="grid" style="align-content:start">${sekce(p,'pokrok')}${sekce(p,'overit')}</div></div>`;
+}
+function vRozh(){
+  const blok=typ=>D.stav.projekty.slice().sort((a,b)=>a.priorita-b.priorita).map(p=>{const it=open_(p).filter(i=>i.typ===typ);return it.length?`<h3 style="margin-top:16px">${esc((p.cislo?p.cislo+' ':'')+p.nazev)}</h3>${it.map(i=>itemRow(p,i)).join('')}`:''}).join('');
+  return `<div class="grid g2"><div class="card"><h2>Otevřená rozhodnutí</h2>${blok('rozhodnuti')||'<div class="sub">Žádná.</div>'}</div><div class="card"><h2>Další kroky</h2>${blok('krok')||'<div class="sub">Žádné.</div>'}</div></div>`;
+}
+function vHodiny(h){
+  const H=D.hodiny,z=H.zdroj, tydny=(H.tydny||[]).filter(w=>w.od<=addDays(h.po,7));
+  const max=Math.max(12,...tydny.map(w=>(h.perTyden[w.od]||0)/60))*1.1, limY=H.limity.tyden/max*140;
+  const wk=tydny.map(w=>{const v=(h.perTyden[w.od]||0)/60,L=h.lim(w.od);return `<div class="w ${w.od===h.po?'now':''}" title="${esc(w.poznamka||'')}${L.navyseni?' Navýšení o '+L.navyseni+' h.':''}"><b>${num(v,1)}</b><i class="${v>L.zaklad+L.navyseni?'over':''}" style="height:${v/max*140}px"></i><span>${cz(w.od)}</span></div>`}).join('');
+  const ur=H.ukoly.map(u=>{const o=(h.perUkol[u.ukol]||0)/60;return `<tr><td>${esc(u.ukol)}<div class="sub">${esc(u.milnik||'')}</div></td><td>${esc(u.oblast||'')}</td><td>${esc(u.stav||'')}</td><td>${esc(u.termin||'')}</td><td class="n">${num(o)}</td><td class="n">${u.odhad!=null?num(u.odhad):'neuvedeno'}</td><td class="n">${u.odhad!=null?num(u.odhad-o):''}</td></tr>`}).join('');
+  const nezarazene=[...new Set(H.vykaz.map(v=>v.ukol).filter(n=>!H.ukoly.some(u=>u.ukol===n)))];
+  const sOdh=H.ukoly.filter(u=>u.odhad!=null), sumO=sOdh.reduce((a,u)=>a+u.odhad,0);
+  const vr=H.vykaz.slice().sort((a,b)=>b.datum.localeCompare(a.datum)).map(v=>`<tr><td style="white-space:nowrap">${cz(v.datum)}</td><td>${esc(v.ukol)}</td><td>${esc(v.popis)}</td><td class="n">${num(v.minuty/60)}</td></tr>`).join('');
+  return vHodBand(h)+`
+  <div class="card section"><h2>Týdny</h2><div class="weeks"><div class="limit" style="bottom:${limY+22}px"><span>limit ${num(H.limity.tyden)} h</span></div>${wk}</div></div>
+  <div class="card section"><h2>Rozsah práce podle přehledu</h2><div class="sub" style="margin-bottom:8px">Odhad mají jen řádky, kde je v přehledu vyplněný. Součet vyplněných odhadů: ${num(sumO)} h (${sOdh.length} z ${H.ukoly.length} řádků).${nezarazene.length?' Ve výkazu jsou úkoly, které v přehledu nejsou: '+esc(nezarazene.join(', '))+'.':''}</div>
+   <table><tr><th>Úkol a milník</th><th>Oblast</th><th>Stav</th><th>Termín</th><th class="n">Odpracováno h</th><th class="n">Odhad h</th><th class="n">Zbývá h</th></tr>${ur}</table></div>
+  <div class="card section"><h2>Zdroj a aktualizace</h2><div>${esc(z.soubor)} · ${esc(z.umisteni||'')}</div><div class="sub">${esc(z.zpusob||'')} Soubor změněn ${esc((z.zmenenoVSouboru||'').replace('T',' ').replace('Z',' UTC'))}, načteno ${cz(z.nacteno)}.</div>
+   <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${z.url?`<a class="btn" href="${esc(z.url)}" target="_blank" rel="noopener">Otevřít na SharePointu</a>`:''}<button class="btn" id="upbtn">Nahrát stažený xlsx</button><input type="file" id="up" accept=".xlsx" hidden><button class="btn pri" data-hodtask>Ať je načte Claude Code</button></div></div>
+  <div class="card section"><details><summary>Výkaz, ${H.vykaz.length} záznamů</summary><table><tr><th>Datum</th><th>Úkol</th><th>Co</th><th class="n">h</th></tr>${vr}</table></details></div>`;
+}
+function ukolText(u){return `Úkol ${u.id} z aplikace řízení projektů Ollies.\nProjekt: ${u.projekt||'bez projektu'}\n\n${u.nazev}\n${u.zadani}\n\nPo dokončení zapiš výsledek k úkolu ${u.id} do fronty ${FRONTA} (stav „hotovo“, pole vysledek a dokonceno) a uprav podle toho stav projektu v data/stav.json ve stejné složce. Odeslání a změny v prostředí Ollies jen po mém schválení.`}
+function vUkoly(){
+  const S={ceka:['Čeká','warn'],prevzato:['Převzato','mute'],hotovo:['Hotovo','ok'],zruseno:['Zrušeno','mute']};
+  const rows=D.ukoly.ukoly.slice().sort((a,b)=>(a.stav==='ceka'?0:1)-(b.stav==='ceka'?0:1)||b.vytvoreno.localeCompare(a.vytvoreno)).map(u=>`<div class="row ${u.stav==='zruseno'?'closed':''}"><div class="txt"><b class="t">${esc(u.nazev)}</b> <span class="pill ${S[u.stav][1]}">${S[u.stav][0]}</span><div class="meta">${esc(u.id)} · ${esc(u.projekt||'bez projektu')} · zadáno ${cz(u.vytvoreno)}${u.dokonceno?' · dokončeno '+cz(u.dokonceno):''}</div><pre>${esc(u.zadani)}</pre>${u.vysledek?`<div class="meta" style="margin-top:6px">Výsledek</div><pre>${esc(u.vysledek)}</pre>`:''}</div>
+   <div class="acts"><button class="btn sm" data-ucopy="${u.id}">Kopírovat</button>${u.stav==='ceka'||u.stav==='prevzato'?`<button class="btn sm" data-ustav="${u.id}|zruseno">Zrušit</button>`:`<button class="btn sm" data-ustav="${u.id}|ceka">Znovu zadat</button>`}</div></div>`).join('');
+  return `<div class="card"><h2>Předání úkolů Claude Code</h2><div>V okně Claude Code otevřeném v projektu Ollies napiš <span class="kbd">/ukoly</span>. Claude vezme čekající úkoly z fronty, udělá je a zapíše sem výsledek. Jeden úkol jde předat i hned: Kopírovat a vložit do Claude Code.</div>
+   <div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri" data-task="|">Nový úkol</button><button class="btn" data-copycmd>Kopírovat /ukoly</button></div></div>
+   <div class="card section"><h2>Fronta</h2>${rows||'<div class="sub">Fronta je prázdná. Úkol zadáš tady nebo tlačítkem Claude u kterékoli položky projektu.</div>'}</div>`;
+}
+
+// ---------- dialogy ----------
+function form(title,fields,onOk,okLabel,extra,onDel){
+  const d=$('#dlg');
+  d.innerHTML=`<form method="dialog"><h2>${esc(title)}</h2>${fields.map(f=>f.type==='check'?`<div class="chk"><input type="checkbox" id="f_${f.k}" ${f.v?'checked':''}><span>${esc(f.label)}</span></div>`:`<label for="f_${f.k}">${esc(f.label)}</label>${f.type==='area'?`<textarea id="f_${f.k}" ${f.rows?`style="min-height:${f.rows*22}px"`:''}>${esc(f.v||'')}</textarea>`:f.type==='select'?`<select id="f_${f.k}">${f.opts.map(o=>{const[val,lab]=Array.isArray(o)?o:[o,o||'bez štítku'];return `<option value="${esc(val)}" ${String(val)===String(f.v)?'selected':''}>${esc(lab)}</option>`}).join('')}</select>`:`<input type="${f.type||'text'}" id="f_${f.k}" value="${esc(f.v||'')}">`}`).join('')}
+   <div class="dlgacts">${onDel?`<button class="btn" type="button" id="f_del" style="margin-right:auto;color:#a33a2a">Smazat</button>`:''}<button class="btn" type="button" onclick="this.closest('dialog').close('x')">Zavřít</button>${(extra||[]).map(e=>`<button class="btn" value="${e.v}">${esc(e.label)}</button>`).join('')}<button class="btn pri" value="ok">${esc(okLabel||'Uložit')}</button></div></form>`;
+  // Hodnoty se čtou hned při odeslání formuláře, ne až při události zavření dialogu.
+  d.querySelector('form').onsubmit=e=>{ const o={}; fields.forEach(f=>{const el=$('#f_'+f.k);o[f.k]=f.type==='check'?el.checked:el.value.trim()}); onOk(o,e.submitter?e.submitter.value:'ok') };
+  // Smazání: první klik jen zobrazí potvrzení, maže až druhý.
+  if(onDel)$('#f_del').onclick=()=>{
+    const a=d.querySelector('.dlgacts');
+    a.innerHTML=`<span style="margin-right:auto">Opravdu smazat? Nejde to vrátit.</span><button class="btn" type="button" id="f_delno">Ne, ponechat</button><button class="btn pri" type="button" id="f_delyes">Ano, smazat</button>`;
+    $('#f_delno').onclick=()=>d.close('x');
+    $('#f_delyes').onclick=()=>{d.close('x');onDel()};
+    $('#f_delno').focus();
+  };
+  d.showModal();
+}
+const find=key=>{const[pid,iid]=key.split('|');const p=D.stav.projekty.find(x=>x.id===pid);return {p,i:p&&p.polozky.find(x=>x.id===iid)}};
+const touch=()=>{D.stav.aktualizovano=today()};
+function editItem(key,typ){
+  const {p,i}=find(key), it=i||{typ,text:'',stitek:typ==='overit'?'K ověření':'',zdroj:'',cesta:'',kdo:''};
+  const poznamkova=it.typ==='rozhodnuti'||it.typ==='krok';
+  form(i?'Upravit položku':'Přidat: '+TYPY[typ].n,[{k:'text',label:'Text',type:'area',v:it.text,rows:4},{k:'typ',label:'Sekce',type:'select',v:it.typ,opts:Object.keys(TYPY).map(k=>[k,TYPY[k].n])},{k:'stitek',label:'Štítek',type:'select',v:it.stitek||'',opts:STITKY},{k:'zdroj',label:'Zdroj (kde je to doložené)',v:it.zdroj},{k:'kdo',label:'Kdo rozhoduje',v:it.kdo},{k:'cesta',label:'Soubor nebo složka (cesta od složky Ollies)',v:it.cesta},...(poznamkova?[{k:'poznamka',label:'Poznámka',type:'area',v:it.poznamka,rows:3}]:[])],o=>{
+    if(!o.text)return toast('Text je prázdný, nic se neuložilo.');
+    if(i)Object.assign(i,o);else p.polozky.push({id:uid(p.id),...o});
+    touch();save('stav')},null,null,
+    i&&(i.typ==='rozhodnuti'||i.typ==='krok')?()=>{p.polozky=p.polozky.filter(x=>x.id!==i.id);touch();save('stav');toast('Položka smazána.')}:null);
+}
+function closeItem(key){
+  const {p,i}=find(key),T=TYPY[i.typ], doPokroku=i.typ==='krok'||i.typ==='rozpracovano'||i.typ==='overit';
+  form(T.close+': '+i.text.slice(0,70),[{k:'text',label:T.q,type:'area',rows:3},...(doPokroku?[{k:'pokrok',label:'Zapsat i do doloženého pokroku',type:'check',v:i.typ!=='overit'}]:[])],o=>{
+    if((i.typ==='rozhodnuti'||i.typ==='overit')&&!o.text)return toast('Bez výsledku to neuzavřu. Napiš, jak to dopadlo.');
+    i.uzavreno={datum:today(),text:o.text};
+    if(o.pokrok)p.polozky.push({id:uid(p.id),typ:'pokrok',text:o.text||i.text,stitek:'Potvrzeno',zdroj:'Zapsal Tomáš v aplikaci '+cz(today())});
+    touch();save('stav')},T.close);
+}
+function editProj(pid){
+  const p=D.stav.projekty.find(x=>x.id===pid);
+  form('Stav projektu '+p.nazev,[{k:'stav',label:'Stav',type:'select',v:p.stav,opts:STAVY},{k:'priorita',label:'Priorita (1 je nejvyšší)',v:p.priorita},{k:'souhrn',label:'Souhrn jednou větou',type:'area',v:p.souhrn,rows:3}],o=>{p.stav=o.stav;p.souhrn=o.souhrn;p.priorita=parseInt(o.priorita,10)||p.priorita;touch();save('stav')});
+}
+function editTerm(id){
+  const t=D.stav.terminy.find(x=>x.id===id)||{datum:today(),cas:'',nazev:'',overeni:'',cesta:'',stitek:'K ověření'};
+  form(id?'Upravit termín':'Nový termín',[{k:'datum',label:'Datum',type:'date',v:t.datum},{k:'cas',label:'Čas',v:t.cas},{k:'nazev',label:'Název',v:t.nazev},{k:'stitek',label:'Štítek',type:'select',v:t.stitek||'',opts:STITKY},{k:'overeni',label:'Ověření (kde je termín doložený)',type:'area',v:t.overeni,rows:3},{k:'cesta',label:'Podklad (cesta od složky Ollies)',v:t.cesta}],o=>{
+    if(!o.nazev||!o.datum)return toast('Chybí název nebo datum.');
+    if(id)Object.assign(t,o);else D.stav.terminy.push({id:uid('t'),hotovo:false,...o});touch();save('stav')});
+}
+async function copy(t){try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove()}}
+function newTask(key,preset){
+  const {p,i}=find(key||'|');
+  const zad=preset?preset.zadani:[p?`Složka projektu: ${p.slozka||'není'}`:'',i?`${TYPY[i.typ].n}: ${i.text}`:'',i&&i.cesta?`Soubor: ${i.cesta}`:'','','Co chci: '].filter((x,n,a)=>x!==''||n>=a.length-2).join('\n');
+  form('Úkol pro Claude Code',[{k:'nazev',label:'Název úkolu',v:preset?preset.nazev:(i?i.text.slice(0,80):'')},{k:'zadani',label:'Zadání',type:'area',v:zad,rows:8}],async(o,rv)=>{
+    if(!o.nazev)return toast('Úkol nemá název, nic se neuložilo.');
+    const d=new Date(),dnes=today().replace(/-/g,''),n=D.ukoly.ukoly.filter(u=>u.id.startsWith('U'+dnes)).length+1;
+    const u={id:'U'+dnes+'-'+String(n).padStart(2,'0'),vytvoreno:today(),projekt:p?((p.cislo?p.cislo+' ':'')+p.nazev):'',polozka:i?i.id:'',nazev:o.nazev,zadani:o.zadani,stav:'ceka',vysledek:'',dokonceno:''};
+    D.ukoly.ukoly.push(u);
+    if(await save('ukoly')){ if(rv==='copy'){await copy(ukolText(u));toast('Úkol '+u.id+' je ve frontě a zadání ve schránce. Vlož ho do Claude Code.')}else toast('Úkol '+u.id+' je ve frontě. V Claude Code napiš /ukoly.') }
+  },'Do fronty',[{v:'copy',label:'Do fronty a zkopírovat'}]);
+}
+
+// ---------- události ----------
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-tab],[data-proj],[data-back],[data-open],[data-edit],[data-add],[data-close],[data-reopen],[data-task],[data-pedit],[data-term-done],[data-term-edit],[data-ucopy],[data-ustav],[data-copycmd],[data-hodtask],#upbtn'); if(!b)return;
+  const ds=b.dataset;
+  if(b.id==='upbtn')return $('#up').click();
+  if(ds.open!==undefined){e.stopPropagation();const r=await api('POST','/api/otevrit',{cesta:ds.open});return toast(r.ok?'Otevřeno ve Finderu: '+ds.open:r.j.chyba)}
+  if(ds.tab){view={tab:ds.tab,proj:null};return render()}
+  if(ds.back!==undefined){view.proj=null;return render()}
+  if(ds.edit)return editItem(ds.edit);
+  if(ds.add){const[pid,typ]=ds.add.split('|');return editItem(pid+'|',typ)}
+  if(ds.close)return closeItem(ds.close);
+  if(ds.reopen){delete find(ds.reopen).i.uzavreno;touch();return save('stav')}
+  if(ds.task!==undefined)return newTask(ds.task);
+  if(ds.hodtask!==undefined)return newTask('|',{nazev:'Načíst aktuální hodiny ze SharePointu',zadani:`Přečti přehled práce na SharePointu (odkaz je v 3_Projekty/00 Rizeni projektu/kod/data/hodiny.json, pole zdroj.url), listy Přehled práce a Výkaz. Přepiš hodiny.json ve stejném tvaru, hodnoty opiš beze změny, nic neodhaduj. Aktualizuj zdroj.nacteno a zdroj.zmenenoVSouboru. Na konci porovnej součet minut s buňkou Celkem (h) ve Výkazu a řekni mi, co se od minula změnilo.`});
+  if(ds.pedit)return editProj(ds.pedit);
+  if(ds.termDone){const t=D.stav.terminy.find(x=>x.id===ds.termDone);t.hotovo=!t.hotovo;touch();return save('stav')}
+  if(ds.termEdit!==undefined)return editTerm(ds.termEdit);
+  if(ds.ucopy){await copy(ukolText(D.ukoly.ukoly.find(u=>u.id===ds.ucopy)));return toast('Zadání je ve schránce. Vlož ho do Claude Code.')}
+  if(ds.ustav){const[id,s]=ds.ustav.split('|');D.ukoly.ukoly.find(u=>u.id===id).stav=s;return save('ukoly')}
+  if(ds.copycmd!==undefined){await copy('/ukoly');return toast('Zkopírováno: /ukoly')}
+  if(ds.proj){view.proj=ds.proj;render();window.scrollTo(0,0)}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.proj){view.proj=e.target.dataset.proj;render()}});
+document.addEventListener('change',async e=>{
+  if(e.target.id!=='up'||!e.target.files[0])return;
+  const f=e.target.files[0], r=await api('POST','/api/hodiny?nazev='+encodeURIComponent(f.name),f,true);
+  if(r.ok){D=r.j;render();toast('Hodiny načteny ze souboru '+f.name+'.')}else toast('Soubor se nepodařilo načíst: '+(r.j.chyba||r.status));
+});
+start();
+</script>
+</body>
+</html>
