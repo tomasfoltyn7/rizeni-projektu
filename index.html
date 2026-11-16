@@ -115,7 +115,7 @@ const ghToken=()=>localStorage.getItem('gh_token')||'';
 const b64enc=s=>{const b=new TextEncoder().encode(s);let o='';for(let i=0;i<b.length;i+=8192)o+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(o)};
 const b64dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
 async function gh(method,cesta,body){
-  const r=await fetch(GH_API+cesta,{method,cache:'no-store',headers:{'Authorization':'Bearer '+ghToken(),'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},body:body?JSON.stringify(body):undefined});
+  const r=await fetch(GH_API+cesta,{method,cache:'no-store',headers:{'Authorization':'Bearer '+ghToken(),'Accept':'application/vnd.github+json'},body:body?JSON.stringify(body):undefined});
   const j=await r.json().catch(()=>({}));
   if(r.status===401){localStorage.removeItem('gh_token');throw new Error('Token neplatí nebo vypršel.')}
   return {ok:r.ok,status:r.status,j};
