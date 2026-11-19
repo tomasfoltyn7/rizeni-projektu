@@ -125,12 +125,14 @@ async function ghData(){
   await Promise.all(SOUBORY.map(async k=>{const r=await gh('GET','/contents/'+k+'.json');
     if(!r.ok)throw new Error(r.status===404?'Repozitář s daty není pro tento token dostupný.':'GitHub odpověděl '+r.status+'.');
     o[k]=JSON.parse(b64dec(r.j.content));o.verze[k]=r.j.sha}));
+  const ru=await gh('GET','/contents/runs.json').catch(()=>({ok:false}));
+  o.runs=ru.ok?JSON.parse(b64dec(ru.j.content)):null;o.verze.runs=ru.ok?ru.j.sha:'0';
   return o;
 }
 async function ghApi(method,url,body){
   if(url==='/api/data')return {ok:true,status:200,j:await ghData()};
   if(url==='/api/verze'){const r=await gh('GET','/git/trees/main');if(!r.ok)return r;
-    const v={};for(const t of r.j.tree||[]){const k=t.path.replace(/\.json$/,'');if(SOUBORY.includes(k)&&t.path.endsWith('.json'))v[k]=t.sha}
+    const v={};for(const t of r.j.tree||[]){const k=t.path.replace(/\.json$/,'');if((SOUBORY.includes(k)||k==='runs')&&t.path.endsWith('.json'))v[k]=t.sha}
     return {ok:true,status:200,j:v}}
   const jm=url.replace('/api/','');
   if(method==='PUT'&&SOUBORY.includes(jm)){
@@ -244,7 +246,26 @@ function vProj(h){
     <div class="sub" style="margin-top:8px">${(p.odkazy||[]).map(o=>`<a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.nazev)}</a>`).join(' · ')}</div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">${p.slozka?`<button class="btn" data-open="${esc(p.slozka)}">Složka</button>`:''}<button class="btn" data-pedit="${p.id}">Upravit stav</button><button class="btn pri" data-task="${p.id}|">Zadat úkol Claude Code</button></div></div></div>
   <div class="card section"><h3>Hodiny v kontextu rozsahu (přehled práce, SharePoint)</h3>${hrows?`<table><tr><th>Řádek přehledu a milník</th><th>Stav</th><th>Termín</th><th class="n">Odpracováno h</th><th class="n">Odhad h</th><th class="n">Zbývá h</th></tr>${hrows}</table>`:'<div class="sub">Projekt nemá v přehledu práce řádek.</div>'}${p.hodinyPoznamka?`<div class="sub" style="margin-top:8px">${esc(p.hodinyPoznamka)}</div>`:''}</div>
+  ${p.id==='p03'?vRuns():''}
   <div class="grid g2 section"><div class="grid" style="align-content:start">${sekce(p,'rozhodnuti')}${sekce(p,'krok')}${sekce(p,'rozpracovano')}${sekce(p,'uklid')}</div><div class="grid" style="align-content:start">${sekce(p,'pokrok')}${sekce(p,'overit')}</div></div>`;
+}
+// ---------- Runs: Digitální Markét (data jen ze soukromého úložiště nebo z Macu) ----------
+const casCz=s=>{if(!s)return'';const d=new Date(String(s).replace(' ','T'));return isNaN(d)?esc(s):d.getDate()+'. '+(d.getMonth()+1)+'. '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+function vRuns(){
+  const R=D.runs;
+  if(!R)return `<div class="card section"><h2>Runs</h2><div class="sub">Stav zatím není k dispozici.</div></div>`;
+  const z=R.bot&&R.bot.zije, stari=z?(Date.now()-new Date(z))/6e4:Infinity;
+  const bot=stari<40?`<span class="pill ok">Běží</span><div class="sub">Naposledy se ozval ${casCz(z)}, karet ${R.bot.karet??'?'}.</div>`
+    :`<span class="pill bad">Neběží</span><div class="sub">${z?'Naposledy se ozval '+casCz(z)+'.':'Zatím se neozval.'} Odpovídá jen když běží Tomášův Mac.</div>`;
+  const S=R.synchronizace||[], posl=S[0], okPosl=S.find(x=>x.vysledek==='OK');
+  const sync=posl?`<span class="pill ${posl.vysledek==='OK'?'ok':'bad'}">${posl.vysledek==='OK'?'OK':'Chyba'}</span><div class="sub">${casCz(posl.cas)}, ${esc(posl.beh)}${posl.duvod?': '+esc(posl.duvod):''}</div>${posl.vysledek!=='OK'&&okPosl?`<div class="sub">Poslední úspěšná ${casCz(okPosl.cas)}.</div>`:''}`:'<div class="sub">Zatím žádný běh.</div>';
+  const sr=S.map(x=>`<tr><td style="white-space:nowrap">${casCz(x.cas)}</td><td>${esc(x.beh)}</td><td><span class="pill ${x.vysledek==='OK'?'ok':'bad'}">${esc(x.vysledek)}</span>${x.duvod?`<div class="sub">${esc(x.duvod)}</div>`:''}</td><td class="n">${x.schvalenych??''}</td><td class="n">${x.zalozeno??''}</td><td class="n">${x.upraveno??''}</td><td class="n">${x.kos??''}</td></tr>`).join('');
+  const K=R.konverzace||[], U=R.souhrn||{};
+  const kr=K.map(k=>`<div class="row"><div style="width:96px" class="sub">${casCz(k.cas)}</div><div class="txt"><span>${esc(k.otazka)}</span>${k.typ==='pripominka'?`<div class="meta">Připomínka: ${esc(k.text||'')}</div>`:''}<div class="meta">${esc(k.kdo||'')}${k.poznamka?' · '+esc(k.poznamka):''}</div></div><div>${k.typ==='pripominka'?`<span class="pill warn">připomínka ${esc(k.karta||'')}</span>`:k.karta?`<span class="pill ok">${esc(k.karta)}</span>`:'<span class="pill bad">nemá kartu</span>'}</div></div>`).join('');
+  return `<div class="card section"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2>Runs</h2><span class="sub">Aktualizováno ${casCz(R.aktualizovano)}</span></div>
+   <div class="grid g3"><div><h3>Bot ve Slacku</h3>${bot}</div><div><h3>Synchronizace se SharePointem</h3>${sync}</div><div><h3>Konverzace</h3><div class="big">${U.dotazu||0} <small>dotazů</small></div><div class="sub">bez karty ${U.nezodpovezeno||0}, připomínek ${U.pripominek||0}</div></div></div>
+   <details><summary>Běhy synchronizace (${S.length})</summary><table><tr><th>Kdy</th><th>Běh</th><th>Výsledek</th><th class="n">Schválených</th><th class="n">Založeno</th><th class="n">Upraveno</th><th class="n">Do koše</th></tr>${sr}</table></details>
+   <details><summary>Konverzace ve Slacku (${K.length})</summary>${kr||'<div class="sub">Zatím žádné.</div>'}</details></div>`;
 }
 function vRozh(){
   const blok=typ=>D.stav.projekty.slice().sort((a,b)=>a.priorita-b.priorita).map(p=>{const it=open_(p).filter(i=>i.typ===typ);return it.length?`<h3 style="margin-top:16px">${esc((p.cislo?p.cislo+' ':'')+p.nazev)}</h3>${it.map(i=>itemRow(p,i)).join('')}`:''}).join('');
