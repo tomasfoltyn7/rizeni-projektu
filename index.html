@@ -37,6 +37,10 @@ nav button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(
 .proj .name{font-size:18px;font-weight:600;letter-spacing:-.01em}
 .counts{display:flex;gap:14px;font-size:13px;color:var(--mute);margin-top:auto;padding-top:6px}
 .counts b{color:var(--ink);font-weight:600}
+.trio{display:grid;gap:5px;font-size:13px;line-height:1.35}
+.trio div{display:grid;grid-template-columns:92px 1fr;gap:8px;align-items:start}
+.trio .pill{text-align:center}
+.trio .x{color:var(--mute)}
 .section{margin-top:26px}
 .row{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
 .row:first-of-type{border-top:0}
@@ -218,12 +222,22 @@ function vTerminy(){
     <div class="acts">${x.cesta?`<button class="btn sm" data-open="${esc(x.cesta)}">Podklad</button>`:''}<button class="btn sm" data-term-done="${x.id}">${x.hotovo?'Vrátit':'Proběhlo'}</button><button class="btn sm" data-term-edit="${x.id}">Upravit</button></div></div>`}).join('');
   return `<div class="card section"><div style="display:flex;justify-content:space-between"><h2>Termíny</h2><button class="btn sm ghost" data-term-edit="">+ přidat</button></div>${rows||'<div class="sub">Žádné termíny.</div>'}</div>`;
 }
+const zkr=t=>{t=String(t||'');return t.length>120?t.slice(0,117)+'…':t};
+function trio(p){
+  const o=open_(p), pin=t=>o.find(i=>i.typ===t&&i.hlavni)||o.find(i=>i.typ===t);
+  const zav=p.polozky.filter(i=>i.uzavreno&&i.typ!=='overit').sort((a,b)=>(b.uzavreno.datum||'').localeCompare(a.uzavreno.datum||''));
+  const pok=p.polozky.filter(i=>i.typ==='pokrok');
+  const hot=p.polozky.find(i=>i.typ==='pokrok'&&i.hlavni)||(zav[0]&&(!pok.length||(zav[0].uzavreno.datum||'')>=(pok[pok.length-1].datum||''))?zav[0]:pok[pok.length-1]);
+  const r=pin('rozhodnuti'), k=pin('krok')||pin('rozpracovano');
+  const ln=(cls,lab,i,prazdne)=>`<div><span class="pill ${cls}">${lab}</span>${i?`<span>${esc(zkr(i.uzavreno&&i.uzavreno.text?i.uzavreno.text:i.text))}</span>`:`<span class="x">${prazdne}</span>`}</div>`;
+  return `<div class="trio">${ln('ok','Hotovo',hot,'zatím nic')}${ln('warn','Rozhodnout',r,'nic nečeká')}${ln('','Další krok',k,'není zapsaný')}</div>`;
+}
 function vPrehled(h){
   const cards=D.stav.projekty.slice().sort((a,b)=>a.priorita-b.priorita).map(p=>{
     const o=open_(p), c=t=>o.filter(i=>i.typ===t).length, ph=projHod(p,h);
     const hodiny=ph.rows.length?(ph.odhad!=null?`${bar(ph.odpr,ph.odhad)}<div class="sub">${num(ph.odpr)} z ${num(ph.odhad)} h${ph.uplny?'':' (část bez odhadu)'}${p.hodinySdilene?' · sdílený řádek':''}</div>`:`<div class="sub">${num(ph.odpr)} h, odhad v přehledu není</div>`):'<div class="sub">Bez řádku v přehledu práce.</div>';
     return `<div class="card proj" data-proj="${p.id}" tabindex="0"><div style="display:flex;justify-content:space-between;align-items:center"><span class="num">${p.cislo?esc(p.cislo)+' · ':''}PRIORITA ${p.priorita}</span>${stavPill(p.stav)}</div>
-     <div class="name">${esc(p.nazev)}</div><div class="sub">${esc(p.souhrn)}</div><div>${hodiny}</div>
+     <div class="name">${esc(p.nazev)}</div><div class="sub">${esc(p.souhrn)}</div>${trio(p)}<div>${hodiny}</div>
      <div class="counts"><span>Rozhodnutí <b>${c('rozhodnuti')}</b></span><span>Kroky <b>${c('krok')}</b></span><span>Doloženo <b>${c('pokrok')}</b></span><span>K ověření <b>${c('overit')}</b></span></div></div>`}).join('');
   return vHodBand(h)+vTerminy()+`<div class="section"><h2>Projekty</h2><div class="grid g3">${cards}</div></div>`;
 }
