@@ -368,7 +368,8 @@ function vDatabanka(){
     <div class="meta">${esc(t.id)} · ${esc(t.zdroj||'')} · ${esc(projNazev(t.projekt))} · vloženo ${cz(t.vlozeno)}${t.rozhodnuto?' · '+DB_STAV[t.stav][0].toLowerCase()+' '+cz(t.rozhodnuto.datum):''}</div>
     ${t.odkaz?`<div class="url"><a href="${esc(t.odkaz)}" target="_blank" rel="noopener">${esc(t.odkaz)}</a></div>`:''}${t.nazev&&t.poznamka?`<div class="sub">${esc(t.poznamka)}</div>`:''}${t.rozhodnuto&&t.rozhodnuto.poznamka?`<div class="sub">Poznámka: ${esc(t.rozhodnuto.poznamka)}</div>`:''}</div>
     <div class="acts">${t.stav==='nove'?`<button class="btn sm" data-dbcopy="${t.id}">Kopírovat zadání</button><button class="btn sm" data-dbtask="${t.id}">Analyzovat teď</button>`:`<button class="btn sm" data-tema="${t.id}">Otevřít</button>`}<button class="btn sm" data-dbedit="${t.id}">Upravit</button></div></div>`;
-  return `<div class="db-hero">${rep}${add}</div>
+  const sm=D.inspirace.smer;
+  return `${sm?`<div class="verdikt" style="margin:0 0 14px;font-size:15px" title="${esc(sm.zdroj||'')}"><b>Směr:</b> ${esc(sm.text)}</div>`:''}<div class="db-hero">${rep}${add}</div>
    <div class="section"><h2>Ke schválení (${ke.length})</h2>${ke.length?`<div class="grid g2">${ke.map(karta).join('')}</div>`:'<div class="card sub">Nic nečeká na tvoje rozhodnutí.</div>'}</div>
    <div class="card section"><h2>Čeká na analýzu (${nove.length})</h2>${nove.map(radek).join('')||'<div class="sub">Fronta je prázdná.</div>'}</div>
    <div class="card section"><details><summary>Rozhodnuté a odložené (${hotove.length})</summary>${hotove.map(radek).join('')||'<div class="sub">Zatím nic.</div>'}</details></div>`;
