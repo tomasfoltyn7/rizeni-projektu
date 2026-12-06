@@ -79,6 +79,17 @@ textarea{min-height:120px;resize:vertical}
 .kbd{font-family:ui-monospace,Menlo,monospace;background:var(--accent-soft);padding:1px 7px;border-radius:6px;font-size:13px}
 pre{white-space:pre-wrap;font:13px/1.5 Inter,system-ui,sans-serif;margin:6px 0 0;color:var(--ink)}
 a{color:var(--accent)}
+.db-hero{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}
+@media(max-width:900px){.db-hero{grid-template-columns:1fr}}
+.verdikt{background:var(--accent-soft);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:14px}
+.verdikt b{color:var(--accent)}
+.tema{display:flex;flex-direction:column;gap:6px}
+.tema .name{font-size:16.5px;font-weight:600;letter-spacing:-.01em}
+.tema .acts2{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.kdo{font-size:12px;font-weight:600;color:var(--accent);text-transform:uppercase;letter-spacing:.06em}
+tr.dop td{background:#f1e7d7}
+.rep li{margin:6px 0}
+.url{font-size:12.5px;color:var(--mute);word-break:break-all}
 /* Úzké displeje (mobil): nabídka se posouvá, tlačítka položek jdou pod text. */
 @media(max-width:600px){.wrap{padding:16px 12px 60px}nav{max-width:100%;overflow-x:auto}nav button{white-space:nowrap;padding:7px 12px}.row{flex-wrap:wrap}.row .acts{flex-basis:100%;flex-wrap:wrap;opacity:1}.card{overflow-x:auto}}
 </style>
@@ -129,6 +140,8 @@ async function ghData(){
   await Promise.all(SOUBORY.map(async k=>{const r=await gh('GET','/contents/'+k+'.json');
     if(!r.ok)throw new Error(r.status===404?'Repozitář s daty není pro tento token dostupný.':'GitHub odpověděl '+r.status+'.');
     o[k]=JSON.parse(b64dec(r.j.content));o.verze[k]=r.j.sha}));
+  const ins=await gh('GET','/contents/inspirace.json').catch(()=>({ok:false}));
+  o.inspirace=ins.ok?JSON.parse(b64dec(ins.j.content)):{temata:[],report:null};o.verze.inspirace=ins.ok?ins.j.sha:'0';
   const ru=await gh('GET','/contents/runs.json').catch(()=>({ok:false}));
   o.runs=ru.ok?JSON.parse(b64dec(ru.j.content)):null;o.verze.runs=ru.ok?ru.j.sha:'0';
   return o;
@@ -136,11 +149,12 @@ async function ghData(){
 async function ghApi(method,url,body){
   if(url==='/api/data')return {ok:true,status:200,j:await ghData()};
   if(url==='/api/verze'){const r=await gh('GET','/git/trees/main');if(!r.ok)return r;
-    const v={};for(const t of r.j.tree||[]){const k=t.path.replace(/\.json$/,'');if((SOUBORY.includes(k)||k==='runs')&&t.path.endsWith('.json'))v[k]=t.sha}
+    const v={};for(const t of r.j.tree||[]){const k=t.path.replace(/\.json$/,'');if((SOUBORY.includes(k)||k==='runs'||k==='inspirace')&&t.path.endsWith('.json'))v[k]=t.sha}
+    if(!('inspirace' in v))v.inspirace='0';
     return {ok:true,status:200,j:v}}
   const jm=url.replace('/api/','');
-  if(method==='PUT'&&SOUBORY.includes(jm)){
-    const r=await gh('PUT','/contents/'+jm+'.json',{message:'Aplikace: '+jm,content:b64enc(JSON.stringify(body.data,null,2)+'\n'),sha:body.verze});
+  if(method==='PUT'&&(SOUBORY.includes(jm)||jm==='inspirace')){
+    const r=await gh('PUT','/contents/'+jm+'.json',{message:'Aplikace: '+jm,content:b64enc(JSON.stringify(body.data,null,2)+'\n'),...(body.verze&&body.verze!=='0'?{sha:body.verze}:{})});
     if(r.ok)return {ok:true,status:200,j:{verze:r.j.content.sha}};
     if(r.status===409||r.status===422)return {ok:false,status:409,j:{data:await ghData()}};
     return {ok:false,status:r.status,j:{chyba:r.j.message||'GitHub odpověděl '+r.status}};
@@ -163,7 +177,10 @@ async function api(method,url,body,raw){
   const j=await r.json().catch(()=>({chyba:'Server neodpověděl čitelně.'}));
   return {ok:r.ok,status:r.status,j};
 }
-async function load(){const r=await api('GET','/api/data');D=r.j;render()}
+async function load(){const r=await api('GET','/api/data');D=r.j;
+  const q=new URLSearchParams(location.search), od=q.get('odkaz'), pz=q.get('poznamka');
+  if((od||pz)&&!load.q){load.q=1;history.replaceState(null,'',location.pathname);view={tab:'databanka',proj:null,tema:null};render();const m=(od||'').match(/https?:\/\/\S+/);return dbNovy({odkaz:m?m[0]:'',poznamka:pz||(m?(od||'').replace(m[0],'').trim():od)||''})}
+  render()}
 let uklada=0, rada=Promise.resolve();
 function save(jmeno){uklada++;rada=rada.then(()=>zapis(jmeno)).catch(e=>{toast('Uložení se nepovedlo: '+e.message);if(GH&&!ghToken())odhlasit();return false}).finally(()=>{uklada--});return rada}
 async function zapis(jmeno){
@@ -199,8 +216,8 @@ function render(){
   const h=hod(), z=D.hodiny.zdroj;
   $('#stamp').innerHTML=`Stav k ${cz(D.stav.aktualizovano)} · hodiny z přehledu práce načteny ${cz(z.nacteno)}, poslední záznam ${cz(h.posledni)}${GH?' · <a href="#" onclick="odhlasit();return false">Odhlásit zařízení</a>':''}`;
   const ceka=D.ukoly.ukoly.filter(u=>u.stav==='ceka').length;
-  $('#nav').innerHTML=[['prehled','Přehled'],['rozhodnuti','Rozhodnutí'],['hodiny','Hodiny a rozsah'],['ukoly','Claude Code'+(ceka?' ('+ceka+')':'')]].map(([k,n])=>`<button class="${view.tab===k?'on':''}" data-tab="${k}">${n}</button>`).join('');
-  $('#main').innerHTML= view.tab==='prehled'?(view.proj?vProj(h):vPrehled(h)): view.tab==='rozhodnuti'?vRozh(): view.tab==='hodiny'?vHodiny(h):vUkoly();
+  $('#nav').innerHTML=[['prehled','Přehled'],['rozhodnuti','Rozhodnutí'],['databanka','Databanka'+(dbCeka()?' ('+dbCeka()+')':'')],['hodiny','Hodiny a rozsah'],['ukoly','Claude Code'+(ceka?' ('+ceka+')':'')]].map(([k,n])=>`<button class="${view.tab===k?'on':''}" data-tab="${k}">${n}</button>`).join('');
+  $('#main').innerHTML= view.tab==='prehled'?(view.proj?vProj(h):vPrehled(h)): view.tab==='rozhodnuti'?vRozh(): view.tab==='databanka'?(view.tema?vTema():vDatabanka()): view.tab==='hodiny'?vHodiny(h):vUkoly();
 }
 const open_=p=>p.polozky.filter(i=>!i.uzavreno);
 const stavPill=s=>`<span class="pill ${s==='Hotovo'?'ok':s==='Čeká'?'warn':s==='Neotevřeno'||s==='Odloženo'?'mute':''}">${esc(s)}</span>`;
@@ -311,6 +328,111 @@ function vUkoly(){
    <div class="card section"><h2>Fronta</h2>${rows||'<div class="sub">Fronta je prázdná. Úkol zadáš tady nebo tlačítkem Claude u kterékoli položky projektu.</div>'}</div>`;
 }
 
+
+// ---------- databanka (inspirace, rešerše, strategická doporučení) ----------
+const DB_STAV={nove:['Čeká na analýzu','warn'],analyzovano:['Ke schválení',''],rozhodnuto:['Schváleno','ok'],zamitnuto:['Zamítnuto','mute'],odlozeno:['Odloženo','mute']};
+const DB_ZDROJE=['LinkedIn','Článek','YouTube','Podcast','Nápad','Schůzka','Jiné'];
+const dbT=()=>(D.inspirace&&D.inspirace.temata)||[];
+const dbCeka=()=>D&&D.inspirace?dbT().filter(t=>t.stav==='analyzovano').length:0;
+const projNazev=id=>{const p=D.stav.projekty.find(x=>x.id===id);return p?(p.cislo?p.cislo+' ':'')+p.nazev:'Nezařazeno'};
+const projOpts=()=>[['','Nezařazeno'],...D.stav.projekty.slice().sort((a,b)=>a.priorita-b.priorita).map(p=>[p.id,(p.cislo?p.cislo+' ':'')+p.nazev])];
+const dbTouch=()=>{D.inspirace.aktualizovano=today()};
+const isUrl=s=>/^https?:\/\/\S+$/i.test(s||'');
+function analyzaText(t){return `Databanka Ollies, téma ${t.id}. Projdi ho do hloubky a dej mi strategické doporučení.
+Odkaz: ${t.odkaz||'bez odkazu'}
+Co mě zaujalo: ${t.poznamka||'nic nenapsáno'}
+Projekt: ${projNazev(t.projekt)}
+
+Postup (celý v databanka/POSTUP.md v repozitáři rizeni-projektu-data):
+1. Přečti zdroj. Když se k LinkedIn postu nedostaneš bez přihlášení, napiš to a pracuj jen s mou poznámkou.
+2. Ověř tvrzení u zmíněných služeb (Google, Microsoft, Anthropic, OpenAI a další) z jejich oficiálních stránek, ceny s datem a odkazem.
+3. Porovnej s tím, co Ollies už má: Microsoft 365, SharePoint, Teams, Azure (rg-ollies-aplikace), SmartPOS, Raynet, Shoptet, KeySmash jako IT dodavatel, závěry DIGI a CyberSkenu, projekty v stav.json.
+4. Výstup: shrnutí ve 3 větách, fakta se štítky [Potvrzeno] se zdrojem, [K ověření], srovnání možností s cenou, jedno rozhodné doporučení, otázka ke schválení, kroky (kdo, co, hodiny), co je mimo rozsah, rizika.
+Nic neodhaduj, ceny a termíny jen ze zdroje. Bez pomlček v textu. Nic neposílej ani neměň v prostředí Ollies.`}
+function vDatabanka(){
+  if(!D.inspirace)return `<div class="card"><h2>Databanka</h2><div class="sub">Databanka běží jen v online verzi (data v repozitáři na GitHubu).</div></div>`;
+  const T=dbT(), R=D.inspirace.report;
+  const ke=T.filter(t=>t.stav==='analyzovano'), nove=T.filter(t=>t.stav==='nove'), hotove=T.filter(t=>!['analyzovano','nove'].includes(t.stav));
+  const rep=R&&R.body&&R.body.length?`<div class="card"><h3>Týdenní doporučení · ${cz(R.datum)}</h3><h2>${esc(R.nazev||'Co posunout tento týden')}</h2>${R.shrnuti?`<div class="sub" style="margin-bottom:6px">${esc(R.shrnuti)}</div>`:''}
+    <ol class="rep">${R.body.map(b=>`<li><span class="kdo">${esc(b.kdo)}</span> · <b>${esc(b.co)}</b>${b.jak?`<div class="sub">${esc(b.jak)}</div>`:''}</li>`).join('')}</ol></div>`
+    :`<div class="card"><h3>Týdenní doporučení</h3><div class="sub">Zatím žádné. Vznikne v pondělí ráno z toho, co se v databance za týden nasbíralo.</div></div>`;
+  const add=`<div class="card"><h3>Vložit do databanky</h3><h2>Odkaz, post nebo nápad</h2><div class="sub">LinkedIn post, článek, YouTube, nebo jen myšlenka. V pondělí to projdu do hloubky, ověřím u zdrojů, porovnám s tím, co Ollies má, a připravím rozhodnutí ke schválení.</div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn pri" data-dbadd>Vložit</button><button class="btn" data-dbbookmark>Zkratka pro telefon</button></div></div>`;
+  const karta=t=>`<div class="card tema"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="num sub">${esc(projNazev(t.projekt))}</span><span class="pill ${DB_STAV[t.stav][1]}">${DB_STAV[t.stav][0]}</span></div>
+    <div class="name">${esc(t.nazev||t.poznamka||t.odkaz)}</div>
+    ${t.verdikt?`<div class="verdikt"><b>Doporučení:</b> ${esc(t.verdikt)}</div>`:''}
+    ${t.cena?`<div class="sub">Náklady: ${esc(t.cena)}</div>`:''}
+    ${t.analyza&&t.analyza.rozhodnuti?`<div style="font-size:14px"><b>Ke schválení:</b> ${esc(t.analyza.rozhodnuti)}</div>`:''}
+    <div class="acts2"><button class="btn sm pri" data-tema="${t.id}">Otevřít</button><button class="btn sm" data-dbrozh="${t.id}|rozhodnuto">Schválit</button><button class="btn sm" data-dbrozh="${t.id}|odlozeno">Odložit</button><button class="btn sm" data-dbrozh="${t.id}|zamitnuto">Zamítnout</button></div></div>`;
+  const radek=t=>`<div class="row"><div class="txt"><b class="t">${esc(t.nazev||t.poznamka||t.odkaz)}</b> <span class="pill ${DB_STAV[t.stav][1]}">${DB_STAV[t.stav][0]}</span>
+    <div class="meta">${esc(t.id)} · ${esc(t.zdroj||'')} · ${esc(projNazev(t.projekt))} · vloženo ${cz(t.vlozeno)}${t.rozhodnuto?' · '+DB_STAV[t.stav][0].toLowerCase()+' '+cz(t.rozhodnuto.datum):''}</div>
+    ${t.odkaz?`<div class="url"><a href="${esc(t.odkaz)}" target="_blank" rel="noopener">${esc(t.odkaz)}</a></div>`:''}${t.nazev&&t.poznamka?`<div class="sub">${esc(t.poznamka)}</div>`:''}${t.rozhodnuto&&t.rozhodnuto.poznamka?`<div class="sub">Poznámka: ${esc(t.rozhodnuto.poznamka)}</div>`:''}</div>
+    <div class="acts">${t.stav==='nove'?`<button class="btn sm" data-dbcopy="${t.id}">Kopírovat zadání</button><button class="btn sm" data-dbtask="${t.id}">Analyzovat teď</button>`:`<button class="btn sm" data-tema="${t.id}">Otevřít</button>`}<button class="btn sm" data-dbedit="${t.id}">Upravit</button></div></div>`;
+  return `<div class="db-hero">${rep}${add}</div>
+   <div class="section"><h2>Ke schválení (${ke.length})</h2>${ke.length?`<div class="grid g2">${ke.map(karta).join('')}</div>`:'<div class="card sub">Nic nečeká na tvoje rozhodnutí.</div>'}</div>
+   <div class="card section"><h2>Čeká na analýzu (${nove.length})</h2>${nove.map(radek).join('')||'<div class="sub">Fronta je prázdná.</div>'}</div>
+   <div class="card section"><details><summary>Rozhodnuté a odložené (${hotove.length})</summary>${hotove.map(radek).join('')||'<div class="sub">Zatím nic.</div>'}</details></div>`;
+}
+function vTema(){
+  const t=dbT().find(x=>x.id===view.tema); if(!t){view.tema=null;return vDatabanka()}
+  const A=t.analyza||{}, st=x=>x?stPill(x):'';
+  const fakta=(A.fakta||[]).map(f=>`<tr><td>${esc(f.text)}</td><td>${st(f.stitek)}</td><td class="sub">${isUrl(f.zdroj)?`<a href="${esc(f.zdroj)}" target="_blank" rel="noopener">zdroj</a>`:esc(f.zdroj||'')}</td></tr>`).join('');
+  const sr=(A.srovnani||[]).map(m=>`<tr class="${m.doporuceno?'dop':''}"><td><b>${esc(m.moznost)}</b>${m.doporuceno?' <span class="pill ok">Doporučeno</span>':''}</td><td>${esc(m.cena||'')}</td><td>${esc(m.pro||'')}</td><td>${esc(m.proti||'')}</td></tr>`).join('');
+  const kr=(A.kroky||[]).map((k,n)=>`<tr><td class="n">${n+1}</td><td>${esc(k.text)}</td><td>${esc(k.kdo||'')}</td><td class="n">${k.hodiny!=null&&k.hodiny!==''?num(k.hodiny,2):''}</td></tr>`).join('');
+  const sumH=(A.kroky||[]).reduce((s,k)=>s+(parseFloat(k.hodiny)||0),0);
+  return `<button class="btn back" data-temaback>← Databanka</button>
+   <div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="sub">${esc(t.id)} · ${esc(t.zdroj||'')} · ${esc(projNazev(t.projekt))} · vloženo ${cz(t.vlozeno)}${t.analyzovano?' · analyzováno '+cz(t.analyzovano):''}</span><span class="pill ${DB_STAV[t.stav][1]}">${DB_STAV[t.stav][0]}</span></div>
+    <h1 style="margin-top:6px;font-size:22px">${esc(t.nazev||t.poznamka||t.odkaz)}</h1>
+    ${t.odkaz?`<div class="url"><a href="${esc(t.odkaz)}" target="_blank" rel="noopener">${esc(t.odkaz)}</a></div>`:''}
+    ${t.poznamka?`<div class="sub" style="margin-top:4px">Tvoje poznámka: ${esc(t.poznamka)}</div>`:''}
+    ${t.verdikt?`<div class="verdikt" style="font-size:15px"><b>Doporučení:</b> ${esc(t.verdikt)}</div>`:''}
+    ${A.rozhodnuti?`<div style="margin-top:10px"><b>Ke schválení:</b> ${esc(A.rozhodnuti)}</div>`:''}
+    ${t.rozhodnuto?`<div class="sub" style="margin-top:8px">${DB_STAV[t.stav][0]} ${cz(t.rozhodnuto.datum)}${t.rozhodnuto.poznamka?': '+esc(t.rozhodnuto.poznamka):''}</div>`:''}
+    <div class="acts2" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">${t.stav!=='rozhodnuto'?`<button class="btn pri" data-dbrozh="${t.id}|rozhodnuto">Schválit</button>`:''}${t.stav!=='odlozeno'?`<button class="btn" data-dbrozh="${t.id}|odlozeno">Odložit</button>`:''}${t.stav!=='zamitnuto'?`<button class="btn" data-dbrozh="${t.id}|zamitnuto">Zamítnout</button>`:''}${t.stav!=='analyzovano'&&t.stav!=='nove'?`<button class="btn" data-dbrozh="${t.id}|analyzovano">Vrátit ke schválení</button>`:''}<button class="btn" data-dbask="${t.id}">Doptat se Claude</button><button class="btn" data-dbedit="${t.id}">Upravit</button></div></div>
+   ${A.shrnuti?`<div class="card section"><h3>Shrnutí</h3><div>${esc(A.shrnuti)}</div></div>`:''}
+   ${sr?`<div class="card section"><h3>Srovnání možností</h3><table><tr><th>Možnost</th><th>Náklady</th><th>Pro</th><th>Proti</th></tr>${sr}</table></div>`:''}
+   ${A.doporuceni?`<div class="card section"><h3>Proč tohle doporučuji</h3><pre>${esc(A.doporuceni)}</pre></div>`:''}
+   ${kr?`<div class="card section"><h3>Plán po schválení${sumH?` · ${num(sumH,1)} h`:''}</h3><table><tr><th class="n">#</th><th>Krok</th><th>Kdo</th><th class="n">h</th></tr>${kr}</table>${A.mimo?`<div class="sub" style="margin-top:8px">Mimo rozsah: ${esc(A.mimo)}</div>`:''}</div>`:''}
+   ${(A.rizika||[]).length?`<div class="card section"><h3>Na co si dát pozor</h3><ul>${A.rizika.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></div>`:''}
+   ${fakta?`<div class="card section"><details open><summary>Fakta a zdroje (${(A.fakta||[]).length})</summary><table><tr><th>Fakt</th><th>Štítek</th><th>Zdroj</th></tr>${fakta}</table></details></div>`:''}
+   ${!t.analyza?`<div class="card section"><div class="sub">Analýza zatím není. Vznikne při pondělním zpracování, nebo hned přes Kopírovat zadání.</div><div style="margin-top:10px;display:flex;gap:8px"><button class="btn" data-dbcopy="${t.id}">Kopírovat zadání</button><button class="btn" data-dbtask="${t.id}">Analyzovat teď</button></div></div>`:''}`;
+}
+function dbNovy(pre){
+  if(!D.inspirace)return toast('Databanka běží jen v online verzi.');
+  const t=pre&&pre.id?pre:null;
+  form(t?'Upravit záznam':'Vložit do databanky',[{k:'odkaz',label:'Odkaz (LinkedIn, článek, YouTube), nepovinné',v:t?t.odkaz:(pre&&pre.odkaz)||''},{k:'poznamka',label:'Co mě zaujalo, nebo nápad (stačí jedna věta)',type:'area',rows:4,v:t?t.poznamka:(pre&&pre.poznamka)||''},{k:'zdroj',label:'Typ',type:'select',v:t?t.zdroj:(pre&&pre.odkaz&&/linkedin\./i.test(pre.odkaz)?'LinkedIn':pre&&pre.odkaz&&/youtu/i.test(pre.odkaz)?'YouTube':pre&&pre.odkaz?'Článek':'Nápad'),opts:DB_ZDROJE},{k:'projekt',label:'Projekt Ollies',type:'select',v:t?t.projekt:'',opts:projOpts()},...(t?[{k:'nazev',label:'Název tématu',v:t.nazev}]:[])],async o=>{
+    if(!o.odkaz&&!o.poznamka)return toast('Prázdné, nic se neuložilo.');
+    if(o.odkaz&&!isUrl(o.odkaz))return toast('Odkaz musí začínat https://');
+    if(t){Object.assign(t,o)}else{
+      const dnes=today().replace(/-/g,''),n=dbT().filter(x=>x.id.startsWith('I'+dnes)).length+1;
+      D.inspirace.temata=dbT();D.inspirace.temata.push({id:'I'+dnes+'-'+String(n).padStart(2,'0'),vlozeno:today(),stav:'nove',nazev:'',...o});
+    }
+    dbTouch(); if(await save('inspirace'))toast(t?'Uloženo.':'Uloženo do databanky. V pondělí to zpracuju.');
+  },t?'Uložit':'Do databanky',null,t?()=>{D.inspirace.temata=dbT().filter(x=>x.id!==t.id);view.tema=null;dbTouch();save('inspirace');toast('Záznam smazán.')}:null);
+  if(!t)$('#f_odkaz').oninput=e=>{const v=e.target.value;$('#f_zdroj').value=/linkedin\./i.test(v)?'LinkedIn':/youtu/i.test(v)?'YouTube':v?'Článek':'Nápad'};
+}
+function dbRozhodni(id,stav){
+  const t=dbT().find(x=>x.id===id), kroky=(t.analyza&&t.analyza.kroky)||[], p=D.stav.projekty.find(x=>x.id===t.projekt);
+  const lab={rozhodnuto:'Schválit',odlozeno:'Odložit',zamitnuto:'Zamítnout',analyzovano:'Vrátit ke schválení'}[stav];
+  form(lab+': '+(t.nazev||t.poznamka||t.odkaz).slice(0,70),[{k:'poznamka',label:stav==='rozhodnuto'?'Poznámka, případně úprava doporučení (nepovinné)':'Proč (nepovinné)',type:'area',rows:3},...(stav==='rozhodnuto'&&p&&kroky.length?[{k:'dopr',label:`Zapsat ${kroky.length} kroků do projektu ${projNazev(p.id)} jako Další kroky`,type:'check',v:true}]:[])],async o=>{
+    t.stav=stav; if(stav==='analyzovano')delete t.rozhodnuto; else t.rozhodnuto={datum:today(),poznamka:o.poznamka};
+    dbTouch(); if(!await save('inspirace'))return;
+    if(o.dopr){
+      p.polozky.push({id:uid(p.id),typ:'pokrok',text:`Rozhodnuto v databance: ${t.nazev}. ${t.verdikt||''}${o.poznamka?' Poznámka: '+o.poznamka:''}`.trim(),stitek:'Potvrzeno',zdroj:'Databanka '+t.id+', schválil Tomáš '+cz(today())});
+      kroky.forEach(k=>p.polozky.push({id:uid(p.id),typ:'krok',text:k.text+(k.hodiny?` (odhad ${k.hodiny} h)`:''),stitek:'Doporučení',zdroj:'Databanka '+t.id,kdo:k.kdo||''}));
+      touch(); if(await save('stav'))toast('Schváleno a kroky jsou v projektu '+projNazev(p.id)+'.');
+    } else toast(lab+': hotovo.');
+  },lab);
+}
+function dbUkol(t,dotaz){
+  const p=D.stav.projekty.find(x=>x.id===t.projekt);
+  newTask((p?p.id:'')+'|',{nazev:(dotaz?'Doptat se: ':'Analyzovat: ')+(t.nazev||t.poznamka||t.odkaz).slice(0,70),zadani:dotaz?`Databanka, téma ${t.id} (rizeni-projektu-data/inspirace.json).\nVerdikt: ${t.verdikt||''}\n\nMoje otázka: `:analyzaText(t)+`\n\nVýsledek zapiš do inspirace.json k tématu ${t.id} podle databanka/POSTUP.md (stav analyzovano).`});
+}
+function dbZkratka(){
+  const u=location.origin+location.pathname+'?odkaz=';
+  form('Zkratka pro telefon',[{k:'x',label:'Na iPhonu: Zkratky, nová zkratka, akce „Otevřít URL“ s touto adresou a na konec připojit vstup ze sdílení. Pak v LinkedInu Sdílet, Zkratka. Nebo prostě zkopíruj odkaz a vlož ho tady tlačítkem Vložit.',type:'area',rows:2,v:u}],async()=>{await copy(u);toast('Adresa zkratky je ve schránce.')},'Kopírovat adresu');
+}
+
 // ---------- dialogy ----------
 function form(title,fields,onOk,okLabel,extra,onDel){
   const d=$('#dlg');
@@ -372,11 +494,20 @@ function newTask(key,preset){
 
 // ---------- události ----------
 document.addEventListener('click',async e=>{
-  const b=e.target.closest('[data-tab],[data-proj],[data-back],[data-open],[data-edit],[data-add],[data-close],[data-reopen],[data-task],[data-pedit],[data-term-done],[data-term-edit],[data-ucopy],[data-ustav],[data-copycmd],[data-hodtask],#upbtn'); if(!b)return;
+  const b=e.target.closest('[data-tab],[data-proj],[data-back],[data-open],[data-edit],[data-add],[data-close],[data-reopen],[data-task],[data-pedit],[data-term-done],[data-term-edit],[data-ucopy],[data-ustav],[data-copycmd],[data-hodtask],[data-tema],[data-temaback],[data-dbadd],[data-dbbookmark],[data-dbrozh],[data-dbcopy],[data-dbtask],[data-dbask],[data-dbedit],#upbtn'); if(!b)return;
   const ds=b.dataset;
   if(b.id==='upbtn')return $('#up').click();
   if(ds.open!==undefined){e.stopPropagation();const r=await api('POST','/api/otevrit',{cesta:ds.open});return toast(r.ok?'Otevřeno ve Finderu: '+ds.open:r.j.chyba)}
-  if(ds.tab){view={tab:ds.tab,proj:null};return render()}
+  if(ds.tab){view={tab:ds.tab,proj:null,tema:null};return render()}
+  if(ds.tema){view.tema=ds.tema;render();return window.scrollTo(0,0)}
+  if(ds.temaback!==undefined){view.tema=null;return render()}
+  if(ds.dbadd!==undefined)return dbNovy();
+  if(ds.dbbookmark!==undefined)return dbZkratka();
+  if(ds.dbedit)return dbNovy(dbT().find(x=>x.id===ds.dbedit));
+  if(ds.dbrozh){const[id,st]=ds.dbrozh.split('|');return dbRozhodni(id,st)}
+  if(ds.dbcopy){await copy(analyzaText(dbT().find(x=>x.id===ds.dbcopy)));return toast('Zadání je ve schránce. Vlož ho do Claude.')}
+  if(ds.dbtask)return dbUkol(dbT().find(x=>x.id===ds.dbtask));
+  if(ds.dbask)return dbUkol(dbT().find(x=>x.id===ds.dbask),true);
   if(ds.back!==undefined){view.proj=null;return render()}
   if(ds.edit)return editItem(ds.edit);
   if(ds.add){const[pid,typ]=ds.add.split('|');return editItem(pid+'|',typ)}
