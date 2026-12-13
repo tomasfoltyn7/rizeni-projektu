@@ -80,7 +80,7 @@ textarea{min-height:120px;resize:vertical}
 pre{white-space:pre-wrap;font:13px/1.5 Inter,system-ui,sans-serif;margin:6px 0 0;color:var(--ink)}
 a{color:var(--accent)}
 .db-hero{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}
-@media(max-width:900px){.db-hero{grid-template-columns:1fr}}
+@media(max-width:900px){.db-hero{grid-template-columns:1fr}.db-hero>.card:last-child{order:-1}}
 .verdikt{background:var(--accent-soft);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:14px}
 .verdikt b{color:var(--accent)}
 .tema{display:flex;flex-direction:column;gap:6px}
@@ -104,6 +104,20 @@ tr.dop td{background:#f1e7d7}
 #lb{width:min(960px,96vw);padding:12px;text-align:center}
 #lb a.btn{text-decoration:none}
 #lb img{max-width:100%;max-height:78vh;border-radius:8px}
+#nahravani{position:fixed;left:12px;right:12px;bottom:12px;margin:auto;max-width:520px;background:var(--ink);color:#fff;border-radius:12px;padding:12px 16px;font-size:14px;display:none;gap:12px;align-items:center;justify-content:space-between;z-index:50}
+#nahravani.on{display:flex}
+#nahravani .btn{color:var(--ink);white-space:nowrap}
+details.zar{margin-top:14px}
+details.zar summary{cursor:pointer;font-size:13.5px;color:var(--accent);font-weight:600}
+/* Telefon: pole s písmem 16 px, jinak Safari při psaní stránku přiblíží a nechá ji přiblíženou. */
+@media(max-width:600px){input[type=text],input[type=date],input[type=password],select,textarea{font-size:16px}
+dialog.rychly{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:18px 16px 0}
+dialog.rychly .dlgacts{position:sticky;bottom:0;background:var(--card);margin:18px -16px 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);flex-wrap:nowrap}
+dialog.rychly .dlgacts .btn{padding:12px 14px;font-size:16px}
+dialog.rychly .dlgacts .btn.pri{flex:1}
+dialog.rychly .pril .bt{flex-direction:column}
+dialog.rychly .pril .bt .btn{padding:14px;font-size:16px;text-align:center}
+dialog.rychly textarea{min-height:96px}}
 /* Úzké displeje (mobil): nabídka se posouvá, tlačítka položek jdou pod text. */
 @media(max-width:600px){.wrap{padding:16px 12px 60px}nav{max-width:100%;overflow-x:auto}nav button{white-space:nowrap;padding:7px 12px}.row{flex-wrap:wrap}.row .acts{flex-basis:100%;flex-wrap:wrap;opacity:1}.card{overflow-x:auto}}
 </style>
@@ -119,6 +133,7 @@ tr.dop td{background:#f1e7d7}
 <dialog id="dlg"></dialog>
 <dialog id="lb"></dialog>
 <div id="toast"></div>
+<div id="nahravani" role="status"></div>
 <script>
 'use strict';
 const TYPY={rozhodnuti:{n:'Čeká na rozhodnutí',close:'Rozhodnuto',q:'Jak se rozhodlo?'},krok:{n:'Další kroky',close:'Hotovo',q:'Poznámka k dokončení (nepovinné)'},rozpracovano:{n:'Rozpracováno',close:'Hotovo',q:'Poznámka k dokončení (nepovinné)'},pokrok:{n:'Doložený pokrok'},overit:{n:'Hypotézy a neověřené',close:'Ověřeno',q:'Co se ověřilo a kde?'},uklid:{n:'Úklid',close:'Hotovo',q:'Poznámka (nepovinné)'}};
@@ -231,8 +246,8 @@ function prilohyUI(box,st){
   const kresli=()=>{
     const ex=st.ex.filter(a=>!st.odeber.includes(a));
     box.innerHTML=`<div class="lst">${ex.map(a=>nahled(a,null,`data-rm="${esc(a.id)}"`)).join('')}${st.nove.map(a=>nahled(a,a.url||(a.url=URL.createObjectURL(a.blob)),`data-rmn="${esc(a.id)}"`)).join('')}</div>
-     <div class="bt"><button type="button" class="btn sm" data-paste>Vložit ze schránky</button><label class="btn sm" style="margin:0;text-transform:none;letter-spacing:0;font-weight:500;color:inherit">Přidat soubor nebo fotku<input type="file" multiple hidden data-file></label></div>
-     <div class="hint">Screenshot: Vložit ze schránky nebo Cmd+V. PDF a jiné soubory: Přidat soubor. Do 20 MB, uloží se až hlavním tlačítkem dole.</div>`;
+     <div class="bt"><button type="button" class="btn pri" data-paste>Vložit screenshot</button><label class="btn sm" style="margin:0;text-transform:none;letter-spacing:0;font-weight:500;color:inherit">Vybrat fotku nebo soubor<input type="file" multiple hidden data-file></label></div>
+     <div class="hint">Po výběru počkej na miniaturu, fotky z iCloudu se chvíli stahují. Na Macu jde i Cmd+V.</div>`;
     nactiPrilohy(box);
     box.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{st.odeber.push(st.ex.find(a=>a.id===b.dataset.rm));kresli()});
     box.querySelectorAll('[data-rmn]').forEach(b=>b.onclick=()=>{st.nove=st.nove.filter(a=>a.id!==b.dataset.rmn);kresli()});
@@ -240,9 +255,9 @@ function prilohyUI(box,st){
     box.querySelector('[data-paste]').onclick=async()=>{
       try{const pol=await navigator.clipboard.read();const f=[];
         for(const it of pol){const t=it.types.find(x=>x.startsWith('image/')||x==='application/pdf');if(t){const b=await it.getType(t);f.push(new File([b],t==='application/pdf'?'ze-schranky.pdf':'image.png',{type:t}))}}
-        if(!f.length)return toast('Ve schránce není obrázek. Soubor přidej tlačítkem Přidat soubor.');
+        if(!f.length)return toast('Ve schránce není obrázek. Udělej screenshot a dej Kopírovat.');
         await pridejSoubory(st,f);kresli()}
-      catch(e){toast('Schránku se nepodařilo přečíst. Zkus Cmd+V, nebo Přidat soubor.')}};
+      catch(e){toast('Schránku se nepodařilo přečíst. Použij Vybrat fotku nebo soubor.')}};
   };
   st.kresli=kresli;kresli();
 }
@@ -258,17 +273,77 @@ function prilohaUdalosti(d,st){
   d.ondragleave=e=>{if(!d.contains(e.relatedTarget))box().classList.remove('tah')};
   d.ondrop=async e=>{if(!e.dataTransfer.files.length)return;e.preventDefault();box().classList.remove('tah');await pridejSoubory(st,[...e.dataTransfer.files]);st.kresli()};
 }
-async function ulozSPrilohami(item,st,jmeno,dotyk){
-  // Nejdřív se nahrají soubory, teprve potom se do záznamu zapíšou odkazy, takže záznam nikdy neodkazuje na neexistující soubor.
-  uklada++;toast('Nahrávám přílohy…');
+// ---------- ukládání záznamu ----------
+// Záznam se nejdřív zapíše do fronty v prohlížeči a teprve potom se nahrávají soubory. Když se zápis na GitHub
+// nepovede nebo se aplikace zavře, zapíše se záznam při dalším otevření.
+const FR_KLIC='cekajici_zapisy';
+const fronta=()=>{try{return JSON.parse(localStorage.getItem(FR_KLIC))||[]}catch(e){return[]}};
+const frontaUloz=q=>localStorage.setItem(FR_KLIC,JSON.stringify(q));
+const frontaPut=e=>{const q=fronta().filter(x=>x.klic!==e.klic);q.push(e);frontaUloz(q)};
+const frontaPryc=k=>frontaUloz(fronta().filter(x=>x.klic!==k));
+const nahravaSe=new Set();
+let zapisujeFrontu=false, tichy=false;
+function stavNahravani(text,opakovat,hotovo){
+  const d=$('#nahravani');clearTimeout(stavNahravani.t);
+  if(!text){d.className='';return}
+  d.innerHTML=`<span>${esc(text)}</span>${opakovat?'<button class="btn sm" type="button">Zkusit znovu</button>':''}`;d.className='on';
+  if(opakovat)d.querySelector('button').onclick=opakovat;
+  if(hotovo)stavNahravani.t=setTimeout(()=>{d.className=''},3500);
+}
+const pauza=ms=>new Promise(r=>setTimeout(r,ms));
+function vlozDoDat(e){
+  const z=e.zaznam;
+  if(e.jmeno==='inspirace'){
+    const T=D.inspirace.temata||(D.inspirace.temata=[]);let i=T.findIndex(x=>x.id===z.id);
+    // Stejné číslo mohlo mezitím dostat téma z jiného zařízení.
+    if(i>=0&&e.novy&&T[i].klic!==e.klic){const zacatek=z.id.slice(0,z.id.lastIndexOf('-')+1);let n=1;while(T.some(x=>x.id===zacatek+String(n).padStart(2,'0')))n++;z.id=zacatek+String(n).padStart(2,'0');i=-1;frontaPut(e)}
+    if(i>=0)T[i]=z;else T.push(z);
+    D.inspirace.aktualizovano=today();
+  }else{
+    const p=D.stav.projekty.find(x=>x.id===e.pid);if(!p)return;
+    const i=p.polozky.findIndex(x=>x.id===z.id);if(i>=0)p.polozky[i]=z;else p.polozky.push(z);
+    touch();
+  }
+}
+async function zapisFrontu(){
+  if(zapisujeFrontu||!D)return;zapisujeFrontu=true;
   try{
-    for(const n of st.nove)await prPut(n.soubor,n.blob);
-    item.prilohy=[...st.ex.filter(a=>!st.odeber.includes(a)),...st.nove.map(n=>({id:n.id,soubor:n.soubor,nazev:n.nazev,w:n.w,h:n.h}))];
-    if(!item.prilohy.length)delete item.prilohy;
-    (dotyk||touch)();
-  }catch(e){toast('Přílohy se nenahrály, nic se neuložilo: '+e.message);return}
+    for(const e of fronta()){
+      if(nahravaSe.has(e.klic)||(e.jmeno==='inspirace'&&!D.inspirace))continue;
+      const z=e.zaznam;
+      if(!(z.text||z.poznamka||z.odkaz||(z.prilohy||[]).length)){frontaPryc(e.klic);continue}
+      stavNahravani('Ukládám záznam…');
+      let ok=false;
+      for(let pokus=0;pokus<5&&!ok;pokus++){
+        if(pokus)await pauza(1500*pokus);
+        vlozDoDat(e);tichy=true;ok=await save(e.jmeno);tichy=false;
+      }
+      if(!ok){stavNahravani('Záznam se zatím neuložil, je schovaný v tomto zařízení.',()=>{zapisFrontu()});return}
+      frontaPryc(e.klic);for(const soubor of e.odeber||[])prDel(soubor).catch(()=>{});
+      stavNahravani('Uloženo.',null,true);
+    }
+  }finally{zapisujeFrontu=false}
+}
+async function ulozZaznam(e,st){
+  const zustava=st.ex.filter(a=>!st.odeber.includes(a));
+  const zapisPrilohy=()=>{const vse=[...zustava,...st.nove.filter(n=>n.hotovo).map(n=>({id:n.id,soubor:n.soubor,nazev:n.nazev,w:n.w,h:n.h}))];if(vse.length)e.zaznam.prilohy=vse;else delete e.zaznam.prilohy;frontaPut(e)};
+  e.odeber=st.odeber.map(a=>a.soubor);nahravaSe.add(e.klic);zapisPrilohy();
+  uklada++;
+  try{
+    for(let i=0;i<st.nove.length;i++){
+      const n=st.nove[i];if(n.hotovo)continue;
+      stavNahravani(`Nahrávám přílohu ${i+1} z ${st.nove.length}. Nech aplikaci otevřenou.`);
+      for(let pokus=0;;pokus++){
+        try{await prPut(n.soubor,n.blob);break}
+        catch(chyba){if(/sha/i.test(chyba.message))break;if(pokus>=2)throw chyba;await pauza(1500*(pokus+1))}
+      }
+      n.hotovo=true;zapisPrilohy();
+    }
+  }catch(chyba){stavNahravani('Příloha se nenahrála: '+chyba.message,()=>ulozZaznam(e,st));return}
   finally{uklada--}
-  if(await save(jmeno||'stav'))for(const a of st.odeber)prDel(a.soubor).catch(()=>{});
+  nahravaSe.delete(e.klic);
+  await zapisFrontu();
+  if(fronta().some(x=>x.klic===e.klic)&&!zapisujeFrontu)zapisFrontu();
 }
 async function otevriLb(soubor,nazev){
   const d=$('#lb'), zavri=`<button class="btn" type="button" onclick="this.closest('dialog').close()">Zavřít</button>`;
@@ -301,14 +376,14 @@ async function api(method,url,body,raw){
 async function load(){const r=await api('GET','/api/data');D=r.j;
   const q=new URLSearchParams(location.search), od=q.get('odkaz'), pz=q.get('poznamka');
   if((od||pz)&&!load.q){load.q=1;history.replaceState(null,'',location.pathname);view={tab:'databanka',proj:null,tema:null};render();const m=(od||'').match(/https?:\/\/\S+/);return dbNovy({odkaz:m?m[0]:'',poznamka:pz||(m?(od||'').replace(m[0],'').trim():od)||''})}
-  render()}
+  render();if(fronta().length)setTimeout(zapisFrontu,0)}
 let uklada=0, rada=Promise.resolve();
 function save(jmeno){uklada++;rada=rada.then(()=>zapis(jmeno)).catch(e=>{toast('Uložení se nepovedlo: '+e.message);if(GH&&!ghToken())odhlasit();return false}).finally(()=>{uklada--});return rada}
 async function zapis(jmeno){
   const r=await api('PUT','/api/'+jmeno,{verze:D.verze[jmeno],data:D[jmeno]});
   if(r.ok){D.verze[jmeno]=r.j.verze;render();return true}
-  if(r.status===409){D=r.j.data;render();toast(GH?'Data se mezitím změnila na jiném zařízení. Načetl jsem novou verzi, úpravu zopakuj.':'Soubor se mezitím změnil na disku. Načetl jsem novou verzi, úpravu zopakuj.');return false}
-  toast('Uložení se nepovedlo: '+(r.j.chyba||r.status));return false;
+  if(r.status===409){D=r.j.data;render();if(!tichy)toast(GH?'Data se mezitím změnila na jiném zařízení. Načetl jsem novou verzi, úpravu zopakuj.':'Soubor se mezitím změnil na disku. Načetl jsem novou verzi, úpravu zopakuj.');return false}
+  if(!tichy)toast('Uložení se nepovedlo: '+(r.j.chyba||r.status));return false;
 }
 setInterval(async()=>{ if(!D||uklada||$('#dlg').open)return;
   try{const r=await api('GET','/api/verze'); if(r.ok&&!uklada&&!$('#dlg').open&&Object.keys(r.j).some(k=>r.j[k]!==D.verze[k])){await load();toast(GH?'Načtena změna z jiného zařízení.':'Načtena změna z disku.')}}catch(e){}
@@ -480,7 +555,7 @@ function vDatabanka(){
     <ol class="rep">${R.body.map(b=>`<li><span class="kdo">${esc(b.kdo)}</span> · <b>${esc(b.co)}</b>${b.jak?`<div class="sub">${esc(b.jak)}</div>`:''}</li>`).join('')}</ol></div>`
     :`<div class="card"><h3>Týdenní doporučení</h3><div class="sub">Zatím žádné. Vznikne v pondělí ráno z toho, co se v databance za týden nasbíralo.</div></div>`;
   const add=`<div class="card"><h3>Vložit do databanky</h3><h2>Odkaz, post nebo nápad</h2><div class="sub">LinkedIn post, článek, YouTube, nebo jen myšlenka. V pondělí to projdu do hloubky, ověřím u zdrojů, porovnám s tím, co Ollies má, a připravím rozhodnutí ke schválení.</div>
-    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn pri" data-dbadd>Vložit</button><button class="btn" data-dbbookmark>Zkratka pro telefon</button></div></div>`;
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn pri" data-dbshot>Vložit screenshot</button><button class="btn" data-dbadd>Zapsat nápad</button><button class="btn" data-dbbookmark>Zkratka pro telefon</button></div></div>`;
   const karta=t=>`<div class="card tema"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="num sub">${esc(projNazev(t.projekt))}</span><span class="pill ${DB_STAV[t.stav][1]}">${DB_STAV[t.stav][0]}</span></div>
     <div class="name">${esc(dbNazev(t))}</div>
     ${t.verdikt?`<div class="verdikt"><b>Doporučení:</b> ${esc(t.verdikt)}</div>`:''}
@@ -525,19 +600,21 @@ function dbNovy(pre){
   if(!D.inspirace)return toast('Databanka běží jen v online verzi.');
   const t=pre&&pre.id?pre:null;
   const st={ex:((t&&t.prilohy)||[]).slice(),nove:[],odeber:[]};
-  form(t?'Upravit záznam':'Vložit do databanky',[{k:'odkaz',label:'Odkaz (LinkedIn, článek, YouTube), nepovinné',v:t?t.odkaz:(pre&&pre.odkaz)||''},{k:'poznamka',label:'Co mě zaujalo, nebo nápad (stačí jedna věta)',type:'area',rows:4,v:t?t.poznamka:(pre&&pre.poznamka)||''},{k:'prilohy',type:'prilohy',st},{k:'zdroj',label:'Typ',type:'select',v:t?t.zdroj:(pre&&pre.odkaz&&/linkedin\./i.test(pre.odkaz)?'LinkedIn':pre&&pre.odkaz&&/youtu/i.test(pre.odkaz)?'YouTube':pre&&pre.odkaz?'Článek':'Nápad'),opts:DB_ZDROJE},{k:'projekt',label:'Projekt Ollies',type:'select',v:t?t.projekt:'',opts:projOpts()},...(t?[{k:'nazev',label:'Název tématu',v:t.nazev}]:[])],async o=>{
+  form(t?'Upravit záznam':'Vložit do databanky',[{k:'prilohy',type:'prilohy',st},{k:'poznamka',label:'Co mě zaujalo, nebo nápad',type:'area',rows:4,v:t?t.poznamka:(pre&&pre.poznamka)||''},{k:'odkaz',label:'Odkaz, nepovinné',v:t?t.odkaz:(pre&&pre.odkaz)||''},{k:'zdroj',label:'Typ',type:'select',v:t?t.zdroj:(pre&&pre.odkaz&&/linkedin\./i.test(pre.odkaz)?'LinkedIn':pre&&pre.odkaz&&/youtu/i.test(pre.odkaz)?'YouTube':pre&&pre.odkaz?'Článek':'Nápad'),opts:DB_ZDROJE},{k:'projekt',label:'Projekt Ollies',type:'select',v:t?t.projekt:'',opts:projOpts()},...(t?[{k:'nazev',label:'Název tématu',v:t.nazev}]:[])],async o=>{
     const pr=o.prilohy;delete o.prilohy;
     if(!o.odkaz&&!o.poznamka&&!pr.nove.length&&!(pr.ex.length-pr.odeber.length))return toast('Prázdné, nic se neuložilo.');
     if(o.odkaz&&!isUrl(o.odkaz))return toast('Odkaz musí začínat https://');
-    let cil=t;
-    if(t){Object.assign(t,o)}else{
-      const dnes=today().replace(/-/g,''),n=dbT().filter(x=>x.id.startsWith('I'+dnes)).length+1;
-      cil={id:'I'+dnes+'-'+String(n).padStart(2,'0'),vlozeno:today(),stav:'nove',nazev:'',...o};
-      D.inspirace.temata=dbT();D.inspirace.temata.push(cil);
+    const klic=uid('z');let cil;
+    if(t){cil={...t,...o}}else{
+      const dnes=today().replace(/-/g,''),uz=[...dbT(),...fronta().filter(x=>x.jmeno==='inspirace').map(x=>x.zaznam)];let n=1;while(uz.some(x=>x.id==='I'+dnes+'-'+String(n).padStart(2,'0')))n++;
+      cil={id:'I'+dnes+'-'+String(n).padStart(2,'0'),klic,vlozeno:today(),stav:'nove',nazev:'',...o};
     }
-    if(pr.nove.length||pr.odeber.length)return ulozSPrilohami(cil,pr,'inspirace',dbTouch);
-    dbTouch(); if(await save('inspirace'))toast(t?'Uloženo.':'Uloženo do databanky. V pondělí to zpracuju.');
+    ulozZaznam({klic,jmeno:'inspirace',novy:!t,zaznam:cil},pr);
   },t?'Uložit':'Do databanky',null,t?()=>{D.inspirace.temata=dbT().filter(x=>x.id!==t.id);view.tema=null;dbTouch();save('inspirace');toast('Záznam smazán.')}:null);
+  $('#dlg').classList.add('rychly');
+  const zar=document.createElement('details');zar.className='zar';zar.open=!!t;zar.innerHTML='<summary>Zařazení (nepovinné)</summary>';
+  $('#dlg .dlgacts').before(zar);
+  for(const k of ['zdroj','projekt','nazev']){const el=$('#f_'+k);if(el)zar.append($('#dlg label[for="f_'+k+'"]'),el)}
   if(!t)$('#f_odkaz').oninput=e=>{const v=e.target.value;$('#f_zdroj').value=/linkedin\./i.test(v)?'LinkedIn':/youtu/i.test(v)?'YouTube':v?'Článek':'Nápad'};
 }
 function dbRozhodni(id,stav){
@@ -565,9 +642,10 @@ function dbZkratka(){
 // ---------- dialogy ----------
 function form(title,fields,onOk,okLabel,extra,onDel){
   const d=$('#dlg');
-  d.innerHTML=`<form method="dialog"><h2>${esc(title)}</h2>${fields.map(f=>f.type==='prilohy'?`<label>Přílohy (screenshot, PDF, soubor)</label><div class="pril" id="f_prilohy"></div>`:f.type==='check'?`<div class="chk"><input type="checkbox" id="f_${f.k}" ${f.v?'checked':''}><span>${esc(f.label)}</span></div>`:`<label for="f_${f.k}">${esc(f.label)}</label>${f.type==='area'?`<textarea id="f_${f.k}" ${f.rows?`style="min-height:${f.rows*22}px"`:''}>${esc(f.v||'')}</textarea>`:f.type==='select'?`<select id="f_${f.k}">${f.opts.map(o=>{const[val,lab]=Array.isArray(o)?o:[o,o||'bez štítku'];return `<option value="${esc(val)}" ${String(val)===String(f.v)?'selected':''}>${esc(lab)}</option>`}).join('')}</select>`:`<input type="${f.type||'text'}" id="f_${f.k}" value="${esc(f.v||'')}">`}`).join('')}
+  d.innerHTML=`<form method="dialog"><h2>${esc(title)}</h2>${fields.map(f=>f.type==='prilohy'?`<label>Screenshot nebo soubor</label><div class="pril" id="f_prilohy"></div>`:f.type==='check'?`<div class="chk"><input type="checkbox" id="f_${f.k}" ${f.v?'checked':''}><span>${esc(f.label)}</span></div>`:`<label for="f_${f.k}">${esc(f.label)}</label>${f.type==='area'?`<textarea id="f_${f.k}" ${f.rows?`style="min-height:${f.rows*22}px"`:''}>${esc(f.v||'')}</textarea>`:f.type==='select'?`<select id="f_${f.k}">${f.opts.map(o=>{const[val,lab]=Array.isArray(o)?o:[o,o||'bez štítku'];return `<option value="${esc(val)}" ${String(val)===String(f.v)?'selected':''}>${esc(lab)}</option>`}).join('')}</select>`:`<input type="${f.type||'text'}" id="f_${f.k}" value="${esc(f.v||'')}">`}`).join('')}
    <div class="dlgacts">${onDel?`<button class="btn" type="button" id="f_del" style="margin-right:auto;color:#a33a2a">Smazat</button>`:''}<button class="btn" type="button" onclick="this.closest('dialog').close('x')">Zavřít</button>${(extra||[]).map(e=>`<button class="btn" value="${e.v}">${esc(e.label)}</button>`).join('')}<button class="btn pri" value="ok">${esc(okLabel||'Uložit')}</button></div></form>`;
   // Hodnoty se čtou hned při odeslání formuláře, ne až při události zavření dialogu.
+  d.classList.remove('rychly');
   d.onpaste=d.ondragover=d.ondragleave=d.ondrop=null; const pf=fields.find(f=>f.type==='prilohy'); if(pf){prilohyUI($('#f_prilohy'),pf.st);prilohaUdalosti(d,pf.st)}
   d.querySelector('form').onsubmit=e=>{ const o={}; fields.forEach(f=>{if(f.type==='prilohy'){o[f.k]=f.st;return}const el=$('#f_'+f.k);o[f.k]=f.type==='check'?el.checked:el.value.trim()}); onOk(o,e.submitter?e.submitter.value:'ok') };
   // Smazání: první klik jen zobrazí potvrzení, maže až druhý.
@@ -587,10 +665,10 @@ function editItem(key,typ){
   const poznamkova=it.typ==='rozhodnuti'||it.typ==='krok';
   const st={ex:(it.prilohy||[]).slice(),nove:[],odeber:[]};
   form(i?'Upravit položku':'Přidat: '+TYPY[typ].n,[{k:'text',label:'Text',type:'area',v:it.text,rows:4},{k:'typ',label:'Sekce',type:'select',v:it.typ,opts:Object.keys(TYPY).map(k=>[k,TYPY[k].n])},{k:'stitek',label:'Štítek',type:'select',v:it.stitek||'',opts:STITKY},{k:'zdroj',label:'Zdroj (kde je to doložené)',v:it.zdroj},{k:'kdo',label:'Kdo rozhoduje',v:it.kdo},{k:'cesta',label:'Soubor nebo složka (cesta od složky Ollies)',v:it.cesta},...(poznamkova?[{k:'poznamka',label:'Poznámka',type:'area',v:it.poznamka,rows:3}]:[]),{k:'prilohy',type:'prilohy',st}],o=>{
-    const pr=o.prilohy;delete o.prilohy;let cil=i;
-    if(!o.text){const a=pr.ex.find(x=>!pr.odeber.includes(x))||pr.nove[0];if(!a)return toast('Prázdné, nic se neuložilo.');o.text=a.nazev}
-    if(i)Object.assign(i,o);else{cil={id:uid(p.id),...o};p.polozky.push(cil)}
-    if(pr.nove.length||pr.odeber.length)return ulozSPrilohami(cil,pr,'stav');
+    const pr=o.prilohy;delete o.prilohy;
+    if(!o.text){const x=pr.ex.find(x=>!pr.odeber.includes(x))||pr.nove[0];if(!x)return toast('Prázdné, nic se neuložilo.');o.text=x.nazev}
+    if(!i||pr.nove.length||pr.odeber.length)return ulozZaznam({klic:uid('z'),jmeno:'stav',pid:p.id,zaznam:i?{...i,...o}:{id:uid(p.id),...o}},pr);
+    Object.assign(i,o);
     touch();save('stav')},null,null,
     i&&(i.typ==='rozhodnuti'||i.typ==='krok')?()=>{p.polozky=p.polozky.filter(x=>x.id!==i.id);touch();save('stav');toast('Položka smazána.')}:null);
 }
@@ -627,13 +705,14 @@ function newTask(key,preset){
 
 // ---------- události ----------
 document.addEventListener('click',async e=>{
-  const b=e.target.closest('[data-tab],[data-proj],[data-back],[data-open],[data-edit],[data-add],[data-close],[data-reopen],[data-task],[data-pedit],[data-term-done],[data-term-edit],[data-ucopy],[data-ustav],[data-copycmd],[data-hodtask],[data-tema],[data-temaback],[data-dbadd],[data-dbbookmark],[data-dbrozh],[data-dbcopy],[data-dbtask],[data-dbask],[data-dbedit],#upbtn'); if(!b)return;
+  const b=e.target.closest('[data-dbshot],[data-tab],[data-proj],[data-back],[data-open],[data-edit],[data-add],[data-close],[data-reopen],[data-task],[data-pedit],[data-term-done],[data-term-edit],[data-ucopy],[data-ustav],[data-copycmd],[data-hodtask],[data-tema],[data-temaback],[data-dbadd],[data-dbbookmark],[data-dbrozh],[data-dbcopy],[data-dbtask],[data-dbask],[data-dbedit],#upbtn'); if(!b)return;
   const ds=b.dataset;
   if(b.id==='upbtn')return $('#up').click();
   if(ds.open!==undefined){e.stopPropagation();const r=await api('POST','/api/otevrit',{cesta:ds.open});return toast(r.ok?'Otevřeno ve Finderu: '+ds.open:r.j.chyba)}
   if(ds.tab){view={tab:ds.tab,proj:null,tema:null};return render()}
   if(ds.tema){view.tema=ds.tema;render();return window.scrollTo(0,0)}
   if(ds.temaback!==undefined){view.tema=null;return render()}
+  if(ds.dbshot!==undefined){dbNovy();const v=$('#dlg [data-paste]');if(v)v.click();return}
   if(ds.dbadd!==undefined)return dbNovy();
   if(ds.dbbookmark!==undefined)return dbZkratka();
   if(ds.dbedit)return dbNovy(dbT().find(x=>x.id===ds.dbedit));
